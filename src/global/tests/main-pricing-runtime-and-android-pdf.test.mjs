@@ -39,7 +39,7 @@ test("pricing and regional invoice currency use the authenticated canonical work
   assert.match(loader, /Tax-registration details are optional/);
   assert.doesNotMatch(loader, /supabase\.from\("workspace_settings"\)/);
   assert.doesNotMatch(loader, /setWorkspaceTaxProfileLoading\(true\)/);
-  assert.match(home, /activeWorkspaceCountry !== "IN" && effectiveWorkspaceTaxProfile\?\.currencyCode/);
+  assert.match(home, /old.invoiceFxBase===currencyCode/);
   assert.match(home, /<InvoiceEditor invoice=\{invoiceForPreview\}/);
 });
 
@@ -113,12 +113,12 @@ test("every Global workspace can use its verified base currency without a paid m
   const editor = await read("../../components/invoice/InvoiceEditor.jsx");
   assert.match(editor, /function InvoiceEditor\(/);
   assert.match(editor, /const baseCurrencyCode = workspaceTaxProfile\?\.currencyCode \|\| user\?\.currency_code/);
-  assert.match(editor, /!canUseMultiCurrency \? <Field label=\{\x60Workspace base currency/);
-  assert.match(editor, /data-testid="workspace-base-currency"/);
-  assert.match(editor, /Included on every plan/);
-  assert.match(editor, /canUseMultiCurrency = activeWorkspaceCountry === "IN" && canAccess\("multi_currency"\)/);
-  assert.match(editor, /!isGlobalWorkspace && <button type="button" onClick=\{onLocked\}/);
-  assert.match(editor, /Unlock additional currencies/);
+  const picker=await read("../../components/invoice/InvoiceCurrency.jsx");
+  assert.match(editor, /<InvoiceCurrency/);
+  assert.match(picker, /workspace-base-currency/);
+  assert.match(picker, /c.code\)\)/);
+  assert.match(picker, /invoice_currency_choice/);
+  assert.match(picker, /base,current,extra/);
 });
 
 test("invoice PDF usage distinguishes issuance, transport retries and separate downloads", async () => {

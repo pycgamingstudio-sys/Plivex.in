@@ -139,14 +139,16 @@ test("invoice country, currency and non-India draft rules are enforced below the
   assert.match(migration, /grant execute on function public\.save_invoice\(jsonb, jsonb, uuid\) to authenticated, service_role/);
 });
 
-test("additional invoice currencies require verified India Pro entitlement at API and database layers", async () => {
-  const saveInvoice = await read("../../../supabase/functions/save-invoice/index.ts");
-  const migration = await read("../../../supabase/migrations/20261118121500_plivex_one_workspace_settings.sql");
-  assert.match(saveInvoice, /get_access_status/);
-  assert.match(saveInvoice, /accessStatus\?\.features\?\.multi_currency !== true/);
-  assert.match(migration, /v_access := public\.get_access_status\(new\.workspace_id\)/);
-  assert.match(migration, /v_multi_currency := coalesce\(\(v_access->'features'->>'multi_currency'\)::boolean, false\)/);
-  assert.match(migration, /if v_country <> 'IN' then[\s\S]*invoice_currency_must_match_workspace_base_currency/);
+test("foreign invoice currency needs a positive rate and a single Free choice at issuance", async () => {
+  const save = await read("../../../supabase/functions/save-invoice/index.ts");
+  const sql = await read("../../../supabase/migrations/20261231193000_invoice_currency_choice.sql");
+  assert.match(save,/snapshot\?\.invoiceFxBase !== baseCurrencyCode/);
+  assert.match(save,/Number\(snapshot.invoiceFxRate\)>0/);
+  assert.match(sql,/get_access_status\(new.workspace_id\)/);
+  assert.match(sql,/if v_plan='free' then/);
+  assert.match(sql,/on conflict do nothing/);
+  assert.match(sql,/if new.currency <> v_saved then raise exception/);
+  assert.match(sql,/new.fx_rate_used:=v_rate/);
 });
 
 test("PLIVEX ONE cannot reset or delete a workspace to change country", async () => {

@@ -114,7 +114,8 @@ test("invoice lines can reuse saved products and services without overriding tax
   assert.match(invoiceEditor, /const stockItems = loadList\(KEYS\.stock\)/);
   assert.match(invoiceEditor, /const serviceItems = loadList\(KEYS\.services\)/);
   assert.match(invoiceEditor, /selectCatalogItem/);
-  assert.match(invoiceEditor, /description: record\.name, rate: mismatch \? "" : Number\(rate \?\? 0\)/);
+  assert.match(invoiceEditor, /selectedRate = mismatch \? "" : convert \? convertPrice\(rate \?\? 0, 1, invoice\.invoiceFxRate\) : Number\(rate \?\? 0\)/);
+  assert.match(invoiceEditor, /description: record\.name, rate: selectedRate/);
   const picker = read("../../components/invoice/CataloguePicker.jsx");
   assert.match(picker, /Enter item manually/);
   assert.match(picker, /item.barcode/);

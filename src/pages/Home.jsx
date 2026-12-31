@@ -213,7 +213,7 @@ export default function Home() {
     if (!countryCode || !currencyCode) return;
     const baseCurrency = resolveInvoiceCurrencyForWorkspace(countryCode, currencyCode);
     if (!baseCurrency) return;
-    setInvoice((current) => current.currency === baseCurrency ? current : { ...current, currency: baseCurrency });
+    setInvoice((current) => (current.currency === baseCurrency || current.invoiceFxBase === baseCurrency && Number(current.invoiceFxRate)>0) ? current : { ...current, currency: baseCurrency });
   }, [workspaceTaxProfile?.countryCode, workspaceTaxProfile?.currencyCode]);
 
   const [toast, setToast] = useState(null);
@@ -264,7 +264,7 @@ export default function Home() {
     if (countryCode && /^[A-Z]{3}$/.test(currencyCode)) {
       setInvoice((old) => ({
         ...old,
-        currency: resolveInvoiceCurrencyForWorkspace(countryCode, currencyCode),
+        currency: old.invoiceFxBase===currencyCode && Number(old.invoiceFxRate)>0 ? old.currency : resolveInvoiceCurrencyForWorkspace(countryCode, currencyCode),
       }));
     }
 
@@ -311,11 +311,6 @@ export default function Home() {
   }, [invoice, effectiveWorkspaceTaxProfile, activeWorkspaceCountry, taxChoice]);
   const invoiceForPreview = useMemo(() => ({
     ...invoice,
-    // Non-India workspaces are single-base-currency until additional-currency
-    // support is explicitly enabled for that jurisdiction.
-    ...(activeWorkspaceCountry && activeWorkspaceCountry !== "IN" && effectiveWorkspaceTaxProfile?.currencyCode
-      ? { currency: effectiveWorkspaceTaxProfile.currencyCode }
-      : {}),
     workspaceCountryCode: activeWorkspaceCountry,
     workspaceCurrencyCode: effectiveWorkspaceTaxProfile?.currencyCode || "",
     workspaceLocaleCode: effectiveWorkspaceTaxProfile?.localeCode || "",
@@ -364,6 +359,7 @@ export default function Home() {
     if (!SUPPORTED_CURRENCIES.some((entry) => entry.code === workspaceCurrency) || resolveInvoiceCurrencyForWorkspace(activeWorkspaceCountry, workspaceCurrency) !== workspaceCurrency) {
       next.workspaceCurrency = "Your Workspace base currency is still loading or does not match the selected country. Please retry after Workspace settings finish loading.";
     }
+    if (invoice.currency !== workspaceCurrency && (invoice.invoiceFxBase !== workspaceCurrency || !(Number(invoice.invoiceFxRate)>0))) next.fx = "Choose an invoice exchange rate first.";
     if (!invoice.business.name.trim()) next.businessName = "This field is required";
     if (!invoice.client.name.trim()) next.clientName = "This field is required";
     invoice.items.forEach((item) => {
