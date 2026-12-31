@@ -134,3 +134,7 @@ Apply supabase/migrations/20261230160000_workspace_quotation_notes.sql for the m
 
 ### Phase 30 · Post-issue editing
 Require an explicit new draft for edited issued invoice data. Preserve the original, confirm taxes again and issue separately only for a new sale. Check cancellation and stock totals in #520.
+
+## 2026-12-31 · Invoice export quota
+
+Initial issuance consumes one document via the existing trigger. For issued invoices each additional PDF download consumes one document through record_invoice_pdf_download. Apply the migration before deploying the UI. Check builder, sales and history downloads against the meter and verify invoice and stock counts stay unchanged. Browser handoff is the observable boundary. Drafts and quotation downloads retain their existing policy.

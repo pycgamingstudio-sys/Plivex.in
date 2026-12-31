@@ -1,3 +1,4 @@
+import { downloadInvoicePdf } from "@/lib/invoicePdfDownload";
 import { trackIssuedEdit, freshInvoiceCopy } from "@/lib/issuedInvoiceEdit.mjs";
 import { hasDraftContent, verifiedClient } from "@/lib/invoiceStart.mjs";
 import UsageMeter from "@/components/UsageMeter";
@@ -7,7 +8,7 @@ import PdfActionButton from "@/components/PdfActionButton";
 import { milestone } from "@/lib/setupProgress";
 import PdfShareDialog from "@/components/PdfShareDialog";
 import usePdfShare from "@/lib/usePdfShare";
-import { downloadPdfFile, sharePreparedPdf } from "@/lib/pdfFileActions";
+import { sharePreparedPdf } from "@/lib/pdfFileActions";
 import PlanFeatureIcon from "@/components/PlanFeatureIcon";
 import DraftChoice from "@/components/workspace/DraftChoice";
 import { invoiceBaseCurrency } from "@/lib/invoiceCurrencyReady.mjs";
@@ -166,8 +167,10 @@ const loadPdfLibraries = () => {
   return pdfLibraryPromise;
 };
 
-function downloadPdfBlob(pdf, filename) {
-  return downloadPdfFile(pdf.output("blob"), filename);
+function downloadPdfBlob(pdf, filename, saved, invoice, refresh) {
+  const repeat = saved.issued && (saved.repeatExport ||
+    (invoice.id === saved.id && invoice.documentStatus === "issued"));
+  return downloadInvoicePdf(pdf.output("blob"), filename, repeat ? saved.id : null, refresh);
 }
 
 async function waitForInvoicePreview(timeoutMs = 5000) {
@@ -511,7 +514,7 @@ export default function Home() {
         const exportFilename = issuedInvoice
           ? `Plivex_${String(exportNumber).replace(/[^a-zA-Z0-9]+/g, "-")}.pdf`
           : `Plivex_DRAFT_${String(exportNumber).replace(/[^a-zA-Z0-9]+/g, "-")}.pdf`;
-        downloadPdfBlob(pdf, exportFilename);
+        await downloadPdfBlob(pdf, exportFilename, saved, invoice, refreshAccessStatus);
         recordActivity(issuedInvoice ? "Workspace invoice issued and PDF exported" : "Workspace invoice draft exported");
         if (issuedInvoice) {
           notify(`${globalTaxCalculation.status === "calculated" ? "Tax invoice" : "Commercial invoice"} ${issuedInvoice.invoice_number} issued and PDF downloaded.`);
@@ -527,7 +530,7 @@ export default function Home() {
       const pdf = await renderPdfDocument();
       if (!pdf) return;
       notify("PDF ready — starting download…", "info", 0);
-      downloadPdfBlob(pdf, saved.number ? "Plivex_" + saved.number + ".pdf" : filename);
+      await downloadPdfBlob(pdf, saved.number ? "Plivex_" + saved.number + ".pdf" : filename, saved, invoice, refreshAccessStatus);
       deductStockForInvoice(invoice);
       recordActivity("Invoice generated");
       notify(`Invoice ${saved.number} issued and downloaded.`);
@@ -649,7 +652,7 @@ export default function Home() {
 
       // Fallback: download the PDF and open WhatsApp with text. Never put a data: URL
       // in the message because it is not a public download link.
-      downloadPdfBlob(pdf, safeFilename);
+      await downloadPdfBlob(pdf, safeFilename, savedInvoice, invoice, refreshAccessStatus);
       const fallbackMessage = `${message}\n\n📎 The invoice PDF has been downloaded. Please attach it from your Downloads before sending.`;
       const url = `https://wa.me/${digits}?text=${encodeURIComponent(fallbackMessage)}`;
       if (waWindow) waWindow.location.href = url;
@@ -751,7 +754,7 @@ export default function Home() {
       if (!pdf) throw new Error("Invoice preview is not ready. Please try again.");
       const safeNumber = savedInvoice?.number || invoice.number || "INV-000";
       const safeFilename = `Plivex_${String(safeNumber).replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "")}.pdf`;
-      downloadPdfBlob(pdf, safeFilename);
+      await downloadPdfBlob(pdf, safeFilename, savedInvoice, invoice, refreshAccessStatus);
 
       const clientName = invoice.client.name || "there";
       const totalAmt = money(computeTotal(invoiceForPreview), invoiceForPreview.currency);

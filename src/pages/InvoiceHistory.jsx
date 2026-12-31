@@ -1,3 +1,5 @@
+import { downloadInvoicePdf } from "@/lib/invoicePdfDownload";
+import { usePaywall } from "@/lib/paywall";
 import { RecordTasks } from "@/components/workspace/tasks/WorkspaceTasks";
 import PdfActionButton from "@/components/PdfActionButton";
 import PdfShareDialog from "@/components/PdfShareDialog";
@@ -25,6 +27,7 @@ const reminderStage = { before_due_2: "2 days before due", due_date: "Due date",
 const reminderStatus = { scheduled: "Scheduled", on_hold: "Queued for automatic sending", sending: "Sending", sent: "Sent", failed: "Retry scheduled", cancelled: "Cancelled" };
 
 export default function InvoiceHistory() {
+  const { refreshAccessStatus } = usePaywall();
   const navigate = useNavigate();
   const { user } = useAuth();
   const defaultReminderLanguage = String(user?.locale_code || "en").toLowerCase().startsWith("hi") ? "hi" : "en";
@@ -276,7 +279,7 @@ export default function InvoiceHistory() {
         pdf.setTextColor(120);
         pdf.text(`Page ${page} of ${pageCount}`, pageWidth - 8, pageHeight - 4, { align: "right" });
       }
-      pdf.save(`Plivex_${String(invoice.number || "INV-000").replace(/[^a-zA-Z0-9]+/g, "-")}.pdf`);
+      await downloadInvoicePdf(pdf.output("blob"), `Plivex_${String(invoice.number || "INV-000").replace(/[^a-zA-Z0-9]+/g, "-")}.pdf`, it.isDraft ? null : it.id, refreshAccessStatus);
       if (!hasOriginalSnapshot) {
         setReminderMessage("This older invoice did not contain a saved design snapshot, so it was rebuilt using Plivex Classic. New invoices will retain their exact original design.");
       }

@@ -48,7 +48,9 @@ test("invoice PDF export waits for the preview and downloads a non-empty PDF blo
   assert.match(home, /async function waitForInvoicePreview\(timeoutMs = 5000\)/);
   assert.match(home, /const source = await waitForInvoicePreview\(\)/);
   assert.match(home, /const blob = pdf\.output\("blob"\)/);
-  assert.match(home, /downloadPdfFile\(pdf\.output\("blob"\), filename\)/);
+  assert.match(home, /downloadInvoicePdf\(pdf\.output\("blob"\), filename, repeat \? saved\.id : null/);
+  const meter = await read("../../lib/invoicePdfDownload.js");
+  assert.match(meter, /downloadPdfFile\(blob, filename\)/);
   const fileActions = await read("../../lib/pdfFileActions.js");
   assert.match(fileActions, /if \(!blob\?\.size\) throw/);
   assert.match(fileActions, /link\.download = filename/);
@@ -117,4 +119,30 @@ test("every Global workspace can use its verified base currency without a paid m
   assert.match(editor, /canUseMultiCurrency = activeWorkspaceCountry === "IN" && canAccess\("multi_currency"\)/);
   assert.match(editor, /!isGlobalWorkspace && <button type="button" onClick=\{onLocked\}/);
   assert.match(editor, /Unlock additional currencies/);
+});
+
+test("invoice PDF usage distinguishes issuance, transport retries and separate downloads", async () => {
+  const source = await read("../../lib/invoicePdfDownload.js");
+  const calls = [], files = [];
+  const rpc = async (name, params) => {
+    assert.equal(name, "record_invoice_pdf_download");
+    calls.push(params.p_request_id);
+    if (calls.length === 1) return { status: 0 };
+    if (calls.length === 4) return { error: { message: "PLAN_LIMIT" } };
+    return { data: true };
+  };
+  const run = Function("supabase", "downloadPdfFile",
+    source.replace(/^import .*$/gm, "").replace("export async", "async") + "\nreturn downloadInvoicePdf;"
+  )({ rpc }, (_, file) => files.push(file));
+  const pdf = new Blob(["%PDF-1.7"]);
+  await assert.rejects(run(new Blob([]), "empty", "issued"));
+  await assert.rejects(run(new Blob(["invalid"]), "invalid", "issued"));
+  await run(pdf, "first", null);
+  assert.equal(calls.length, 0);
+  await run(pdf, "second", "issued");
+  assert.equal(calls[0], calls[1]);
+  await run(pdf, "third", "issued");
+  assert.notEqual(calls[1], calls[2]);
+  await assert.rejects(run(pdf, "blocked", "issued"), /limit reached/);
+  assert.deepEqual(files, ["first", "second", "third"]);
 });
