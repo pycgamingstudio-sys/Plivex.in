@@ -6,7 +6,7 @@ export async function invoice(page,origin,result,currency,repeat=false){
  const id=result.id+(repeat?'-second':'')
  const email='repeat-'+result.id.toLowerCase()+'@example.test'
  result.stage='open invoice'
- if(process.env.QA_INDIA&&!repeat){
+ if((process.env.QA_INDIA||result.id==='IN-01')&&!repeat){
    assert.equal(process.env.PGDATABASE,'plivex_migration_replay')
    assert.equal(result.id,'IN-01')
    result.stage='create saved customer'
@@ -66,7 +66,7 @@ export async function invoice(page,origin,result,currency,repeat=false){
  result.stage='confirm commercial sale'
  await confirm.check()
  result.confirmedSale=await confirm.isChecked()
- const meter=()=>execFileSync('psql',['-X','-Atc',"select public.plivex_plans_v2_enabled(),coalesce(sum(used),0) from plivex_billing.meters where resource='documents'"],{encoding:'utf8'}).trim()
+ const meter=()=>execFileSync('psql',['-X','-Atc',"select public.plivex_plans_v2_enabled(),coalesce(sum(used),0) from plivex_billing.meters where resource='documents' and workspace_id in (select workspace_id from public.workspace_settings where country_code='"+result.id.slice(0,2)+"')"],{encoding:'utf8'}).trim()
  result.meter??=[]
  result.meter.push(meter())
  result.stage='download'

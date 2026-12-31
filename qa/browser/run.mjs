@@ -126,13 +126,17 @@ async function exercise([country,name,currency],n){
    }
    try{
      if(process.env.QA_QUOTE){
+       if(process.env.QA_COUNTRY_USAGE){
+         console.log('REGIONAL_USAGE',id,result.meter.join(','),result.links,result.first,result.repeat)
+         return result.meter.join(',')==='t|0,t|1,t|2,t|2,t|3,t|4'&&result.first==='pdf checked'&&result.repeat==='pdf checked'&&result.links===(country==='IN'?'2|1|2|0':'2|1|2|2')
+       }
        await phase30(login,origin,result)
        return result.quoteOk
      }
      if(process.env.QA_REPEAT){
        await login.setViewportSize({width:360,height:800})
        await login.setViewportSize({width:1366,height:850})
-       await setupTrade(login,origin,result)
+       if(!process.env.QA_COUNTRY_USAGE)await setupTrade(login,origin,result)
        await login.setViewportSize({width:360,height:800})
        await invoice(login,origin,result,currency)
        result.first=result.stage
