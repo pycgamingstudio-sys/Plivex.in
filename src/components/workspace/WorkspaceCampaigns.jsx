@@ -88,7 +88,19 @@ export default function WorkspaceCampaigns(){
     run(cmd,values);};
   const options=(list)=>list.map(r=><option key={r.id} value={r.id}>{r.name}</option>);
   const channel=<label>Channel<select name="channel" className={field}><option value="email">Email</option><option value="whatsapp">WhatsApp</option><option value="sms" disabled>SMS — provider not connected</option></select></label>;
-  const visibleAudiences=(data?.audiences||[]).filter(a=>[a.name,a.company_filter].join(" ").toLowerCase().includes(audienceSearch.toLowerCase()));
+  // Keep existing campaign references intact when legacy audiences share a name.
+  const audienceNames = new Map();
+  const nameKey = a => a.name.trim().toLowerCase();
+  for (const a of data?.audiences || []) {
+    const key = nameKey(a);
+    audienceNames.set(key, (audienceNames.get(key) || 0) + 1);
+  }
+  const audienceLabel = a => {
+    if (audienceNames.get(nameKey(a)) === 1) return a.name;
+    const created = new Date(a.created_at).toLocaleString();
+    return `${a.name} · ${created} · #${a.id.slice(0,8)}`;
+  };
+  const visibleAudiences=(data?.audiences||[]).filter(a=>[audienceLabel(a),a.company_filter].join(" ").toLowerCase().includes(audienceSearch.toLowerCase()));
   const friendlyError=message=>{
     if(message?.includes("audience_name_already_exists"))return "An audience with this name already exists in this workspace. Select the saved audience instead of creating a duplicate.";
     if(message?.includes("customer_contact_required"))return "The selected customer does not have a contact for this channel. Add the email or phone number to the customer record and try again.";
@@ -113,14 +125,14 @@ export default function WorkspaceCampaigns(){
         <label>New audience name<input name="name" required className={field}/></label><label>Company filter<input name="company" className={field} placeholder="All consenting customers"/></label><Button disabled={busy}>Save audience</Button></form>
         <div className="mt-4 border-t pt-3"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Saved audiences ({data.audiences.length})</h3><input aria-label="Search saved audiences" value={audienceSearch} onChange={event=>setAudienceSearch(event.target.value)} placeholder="Search audiences…" className={field+" max-w-xs"}/></div>
           {!visibleAudiences.length?<p className="mt-3 text-sm text-slate-500">{data.audiences.length?"No audiences match this search.":"No saved audiences yet."}</p>:
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">{visibleAudiences.map(a=><article key={a.id} className="rounded-lg border bg-slate-50 p-3"><strong>{a.name}</strong><p className="text-xs text-slate-500">{a.company_filter||"All companies"} · Saved</p><button type="button" className="mt-2 text-xs font-semibold text-blue-700 underline" onClick={()=>setSelectedAudience(a.id)}>Use this audience</button></article>)}</div>}
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">{visibleAudiences.map(a=><article key={a.id} className="rounded-lg border bg-slate-50 p-3"><strong>{audienceLabel(a)}</strong><p className="text-xs text-slate-500">{a.company_filter||"All companies"} · Saved</p><button type="button" className="mt-2 text-xs font-semibold text-blue-700 underline" onClick={()=>setSelectedAudience(a.id)}>Use this audience</button></article>)}</div>}
         </div>
       </section>
       <details className={section}><summary>Create message template</summary><form onSubmit={submit("template")}>
         <label>Template name<input name="name" required className={field}/></label>{channel}<label>Subject<input name="subject" required className={field}/></label>
         <label>Message<textarea name="body" required maxLength={8000} className={field}/></label><label>WhatsApp provider template name<input name="provider_template" className={field}/></label><Button disabled={busy}>Save template</Button></form></details>
       <form className={section} onSubmit={submit("draft")}><h2>New campaign</h2><label>Campaign name<input name="name" required className={field}/></label>
-        <label>Audience<select name="audience" required className={field} value={selectedAudience} onChange={event=>setSelectedAudience(event.target.value)}><option value="">Choose a saved audience</option>{options(data.audiences)}</select></label><label>Template<select name="template" required className={field}>{options(data.templates)}</select></label>
+        <label>Audience<select name="audience" required className={field} value={selectedAudience} onChange={event=>setSelectedAudience(event.target.value)}><option value="">Choose a saved audience</option>{data.audiences.map(a=><option key={a.id} value={a.id}>{audienceLabel(a)}</option>)}</select></label><label>Template<select name="template" required className={field}>{options(data.templates)}</select></label>
         <label>Scheduled time<input name="schedule" type="datetime-local" required className={field}/></label><Button disabled={busy}>Save draft</Button></form>
       {!data.campaigns.length?<p>No campaigns yet.</p>:data.campaigns.map(c=><p key={c.id}><button className="text-violet-700 underline" onClick={()=>{setPreview(null);setParams({campaign:c.id});}}>{c.name}</button> · {c.status}</p>)}
       {current && <section className={section}><h2>{current.name}</h2>
