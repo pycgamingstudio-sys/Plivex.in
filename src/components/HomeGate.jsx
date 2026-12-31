@@ -30,7 +30,17 @@ export default function HomeGate({ initialTab: routeInitialTab, workspacePage, w
     return <PlivexLoadingScreen />;
   }
 
-  if (!isAuthenticated) return <GuestDashboard />;
+  if (!isAuthenticated) {
+    const query = new URLSearchParams(location.search);
+    const fragment = new URLSearchParams(location.hash.slice(1));
+    if (location.pathname === "/" && [query, fragment].some(params =>
+      params.get("error_code") === "bad_oauth_state" && params.has("error")
+    )) {
+      // Discard stale provider parameters. Never replay a callback or render its description.
+      return <Navigate to="/login" state={{ restartSignIn: true }} replace />;
+    }
+    return <GuestDashboard />;
+  }
 
   // The former standalone Global Workspace product is retired. Only its
   // non-unified legacy edition build sees this notice; unified Main Workspace

@@ -1,7 +1,7 @@
 import { backend as db, APP_EDITION, supabase } from '@/api/backendClient';
 
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,7 @@ import { safeReturnTo } from "@/lib/authReturnTo";
 import { getPendingInviteCode, rememberPendingInviteCode, clearPendingInviteCode, authPageLink } from "@/components/auth/workspaceInvite";
 
 export default function Login() {
+  const { state } = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -61,6 +62,11 @@ export default function Login() {
         </>
       }
     >
+      {state?.restartSignIn === true && (
+        <p role="alert" className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm leading-5 text-blue-950">
+          This sign-in request expired or is no longer valid. Start again below and finish verification in the same browser.
+        </p>
+      )}
       <GoogleSignInButton inviteCode={inviteCode} returnTo={returnTo} onError={setError} disabled={loading || (APP_EDITION === "global" && Boolean(getPendingInviteCode(inviteCode)))} className="mb-6" />
 
       {error && (
