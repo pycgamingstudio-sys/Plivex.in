@@ -197,6 +197,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -1 -f supabase/migrations/20261231140000_invoice_pdf_usage.sql
           psql -X -v ON_ERROR_STOP=1 -1 -f supabase/migrations/20261231180000_allow_payroll_approval_policy.sql
           psql -X -v ON_ERROR_STOP=1 -1 -f supabase/migrations/20261231193000_invoice_currency_choice.sql
+          psql -X -v ON_ERROR_STOP=1 -1 -f qa/browser/sql/fx-shape.sql
           docker run -d --name qa-rest --network host -e PGRST_DB_ANON_ROLE=anon -e PGRST_DB_SCHEMAS=public,global -e PGRST_SERVER_HOST=127.0.0.1 \
             -e PGRST_DB_URI="postgres://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/$PGDATABASE" \
             -e PGRST_JWT_SECRET="$QA_SECRET" postgrest/postgrest:v12.2.8
