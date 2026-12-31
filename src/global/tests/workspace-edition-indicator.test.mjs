@@ -50,12 +50,14 @@ test("multi-currency invoice summaries group amounts by recorded currency withou
   assert.match(sales, /const totalPending = currencyTotals/);
 });
 
-test("additional invoice currency selector is restricted to India Pro workspaces", () => {
-  const editor = read("../../components/invoice/InvoiceEditor.jsx");
-  assert.match(editor, /activeWorkspaceCountry === "IN" && canAccess\("multi_currency"\)/);
-  assert.match(editor, /Invoices always use your Workspace's verified base currency/);
-  assert.match(editor, /Included on every plan/);
-  assert.match(editor, /data-testid="workspace-base-currency"/);
+test("invoice conversion keeps original workspace currency and rounds item prices", () => {
+  const picker=read("../../components/invoice/InvoiceCurrency.jsx");
+  const run=Function(picker.slice(picker.indexOf("function convertPrice"),picker.indexOf("export default"))+";return convertPrice")();
+  assert.equal(run(850,1,85),10);
+  assert.equal(run(10,85,1),850);
+  assert.equal(run(1,1,8),0.13);
+  assert.equal(run("",1,2),"");
+  assert.throws(()=>run(10,1,0));
 });
 
 test("India tax reporting never mixes foreign-currency amounts or guesses FX for GSTR-1", () => {
