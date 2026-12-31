@@ -50,7 +50,7 @@ export async function handleNovaMessage(admin: any, entryId: string, value: any,
   if (pending) return await deliver(pending);
   if (Date.now() / 1000 - sentAt > maxMessageAge) return;
 
-  const { text, code, linkAttempt, untrusted } = readWhatsAppTextEnvelope(message);
+  const { text, code, linkAttempt, untrusted, tooLong } = readWhatsAppTextEnvelope(message);
   const media = ["image", "document"].includes(message.type);
   const { data, error } = await admin.rpc("main_workspace_wa_receive", {
     sender, event_key: eventKey, operation: linkAttempt ? "link" : "message", is_media: media,
@@ -85,7 +85,12 @@ export async function handleNovaMessage(admin: any, entryId: string, value: any,
   if (!trustedActor) return;
   const hinglish = /\b(mere|mera|karo|karna|chahiye|banao|haan|badlo|bhejo|dikhao|ji)\b/i.test(text);
   const review = hinglish ? "Isko review ya approve karne ke liye Plivex app kholein." : openApp;
+  if (tooLong) return await send("Please resend one request within 1,200 characters. No new action taken.");
   if (untrusted) return await send(review);
+  if (media) {
+    const captionPause = pauseReply(message[message.type]?.caption);
+    if (captionPause) return await send(captionPause);
+  }
   if (media) {
     try {
       if (!(await tool("reserve_media"))?.ok) return send("Media limit reached. Please open Plivex.");

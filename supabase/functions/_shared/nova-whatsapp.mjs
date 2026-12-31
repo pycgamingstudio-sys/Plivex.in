@@ -15,7 +15,9 @@ export function parseLinkText(text) {
 }
 
 export function readWhatsAppTextEnvelope(message) {
-  const text = typeof message?.text?.body === "string" ? message.text.body.trim().slice(0, 1200) : "";
+  const body = typeof message?.text?.body === "string" ? message.text.body.trim() : "";
+  if (body.length > 1200) return {text:"",linkAttempt:false,code:null,untrusted:true,tooLong:true};
+  const text = body;
   const code = parseLinkText(text);
   const untrusted = message?.context?.forwarded === true || message?.context?.frequently_forwarded === true
     || (message?.type !== "interactive" && Boolean(message?.context?.id));

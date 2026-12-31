@@ -104,4 +104,40 @@ assert.equal((await round(signed)).lowStock,null);
 await db.exec("set test.permission='off'");
 assert.equal(await round(signed),null);
 console.log("Owner brief identity, role and invoice checks passed");
+// Restore the isolated database into a separate engine. Exercise both callers
+// again to catch accidental reliance on the old connection or cached identity.
+await db.exec(`reset role;
+update workspace_members set role='admin';
+insert into workspace_members values ('other','${e}','active','manager');
+update workspace_settings set currency_code='SGD' where workspace_id='other';
+insert into stock values ('other',1,2);
+create or replace function auth.uid() returns uuid language sql as
+$$select nullif(current_setting('test.actor',true),'')::uuid$$;`);
+const snapshot=await db.dumpDataDir();
 await db.close();
+const restored=new PGlite({loadDataDir:snapshot});
+try {
+  const inspect=async args=>(await restored.query("select nova_owner_round($1,$2,$3) as r",args)).rows[0].r;
+  const other=['other',null,null];
+  await restored.exec("set test.permission='ok';set test.scope='all';set role authenticated");
+  assert.equal(await inspect(signed),null);
+  for(const [actor,own,foreign,stock,amount] of [[u,signed,other,1,15000],[e,other,signed,2,90000]]) {
+    await restored.exec("set test.actor='"+actor+"'");
+    assert.equal(await inspect(foreign),null);
+    assert.equal(await inspect(linked),null);
+    const view=await inspect(own);
+    assert.deepEqual([view.lowStock,view.monthly[0].sales_minor],[stock,amount]);
+    for (const mutation of ["status='inactive'","role='viewer'"]) {
+      await restored.exec("begin;reset role;update workspace_members set "+mutation+" where user_id='"+actor+"';set role authenticated");
+      assert.equal(await inspect(own),null);
+      await restored.exec("rollback");
+    }
+  }
+  await restored.exec("reset role;set role service_role");
+  assert.deepEqual(await inspect(linked),morning);
+  await restored.exec("reset role;update nova_wa_events set replied_at=current_date;set role service_role");
+  assert.equal(await inspect(linked),null);
+  console.log("Isolated restore, two active tenants, access revocation and replied event checks passed");
+} finally {
+  await restored.close();
+}

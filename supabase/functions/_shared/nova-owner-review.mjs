@@ -3,7 +3,9 @@ const number = x => Number.isSafeInteger(x) && x >= 0;
 const normalize = text => String(text).toLowerCase().trim().replace(/^nova[, ]+/, "").replace(/\s+/g," ").replace(/[?.!।]+$/, "");
 
 export function ownerIntent(text) {
-  const q = normalize(text);
+  const q = normalize(text).replace(/[०-९]/g,d=>String(d.charCodeAt(0)-0x966));
+  const hindi = /^(?:मेरे )?(?:मैनेजर|प्रबंधक|कर्मचारी|टीम|सीईओ) ने (?:बताया|कहा|बोला)(?: कि)?[,:]? (?:(?:सभी|सारे|सब) (?:काम|टास्क) (?:पूरे|खत्म|हो गए)(?: हो गए)?(?: हैं)?|(\d{1,6}) (लंबित|पेंडिंग|ओवरड्यू|बाकी) (?:काम|टास्क)(?: हैं| है)?)(?:,? (?:जांच करो|जाँच करो|सही है|क्या यह सही है|चेक करो))?$/.exec(q);
+  if (hindi) return {kind:"work",lang:"hi",metric:hindi[2]==="ओवरड्यू"?"overdue":"open",claimed:Number(hindi[1]||0)};
   const hi = /[\u0900-\u097f]|\b(ka|ki|ke|ne|hai|hain|bola|kaha|batao|dikhao|karo|kaise|kitne|kya|nahi|sab|badhe|badhaun|badhaye|raha)\b/.test(q);
   const lang = hi ? "hi" : "en";
   const growthClaim = /^(?:(?:my |mere )?(?:manager|ceo|employee|team) (?:says|said|ne bola|ne kaha|bol raha hai|kehta hai)(?: ki| that)?[,:]? )?(?:pichle mahine |last month )?(?:sales|billing) (?:grew |increased |badhi )?(?:by )?(\d{1,4}(?:\.\d{1,2})?)%(?: badhi| badhi hai| badha| growth| up| last month)?(?:,? (?:verify|check karo|sahi hai|kya ye sach hai))?$/.exec(q);

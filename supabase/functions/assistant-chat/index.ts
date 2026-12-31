@@ -408,6 +408,8 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     const imageData = attachmentValidation?.data || "";
     const audioMime = audioValidation?.mimeType || "";
     const audioData = audioValidation?.data || "";
+    if (String(incoming.at(-1)?.content ?? "").trim().length > 1200)
+      return json({reply:"Please resend one request within 1,200 characters. No new action taken.",pendingAction:null,pendingActions:null,blocks:[],suggestions:[]});
     const messages = incoming.slice(-16).map((item: { role?: string; content?: string }, index: number, list: unknown[]) => {
       const isLastUser = index === list.length - 1 && item?.role !== "assistant";
       const text = String(item?.content || "").trim().slice(0, 1200)
@@ -442,7 +444,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     }
 
     const latestUserText = [...incoming].reverse().find((item: { role?: string }) => item?.role !== "assistant")?.content || "";
-    const pause = !imageData && !audioData ? pauseReply(latestUserText) ?? scenarioReply(latestUserText) : null;
+    const pause = pauseReply(latestUserText) ?? (!imageData && !audioData ? scenarioReply(latestUserText) : null);
     if (pause) return json({reply: pause, pendingAction:null, pendingActions:null, blocks:[], suggestions:[]});
     const deskLang=!imageData&&!audioData?deskIntent(latestUserText):null;
     if(deskLang)return json({reply:await runDesk({reader:supabase,admin:quotaAdmin,workspaceId,userId:user.id,country:profile.country_code,lang:deskLang}),pendingAction:null,pendingActions:null});

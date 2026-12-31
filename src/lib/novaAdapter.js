@@ -229,6 +229,8 @@ export function createNovaAdapter({ workspaceId, userId, countryCode }) {
 
   async function ask(messages, files = [], signal, onPartial, projectId = null) {
     requireScope();
+    if (String(messages.at(-1)?.text ?? "").length > 1200)
+      throw new Error("Please shorten this message to 1,200 characters. Nothing was sent.");
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
     if (sessionError) throw sessionError;
     const accessToken = sessionData?.session?.access_token;

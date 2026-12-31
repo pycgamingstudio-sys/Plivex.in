@@ -48,3 +48,27 @@ test("checks prior month growth claims at two decimals",()=>{
   assert.match(review([sales[0],{...sales[1],sales_minor:120000}],20),/matches invoiced sales/);
   assert.equal(ownerIntent("My manager says sales grew by 20% last month").percent,20);
 });
+
+test("Hindi workload claims stay read-only and preserve metric and Devanagari digits",()=>{
+  assert.deepEqual(ownerIntent("मैनेजर ने कहा कि सभी काम पूरे हो गए हैं।"),task);
+  assert.equal(ownerIntent("टीम ने कहा ३ पेंडिंग काम हैं और रिपोर्ट भेजो"),null);
+  assert.equal(ownerIntent("मैनेजर ने बताया ५ लाख बाकी हैं"),null);
+});
+for (const n of Array.from({length:100},(_,i)=>i)) {
+  const digits=String(n).replace(/\d/g,d=>"०१२३४५६७८९"[Number(d)]);
+  for (const [text,metric,lang] of [
+    ["मैनेजर ने बताया "+digits+" पेंडिंग टास्क हैं","open","hi"],
+    ["टीम ने कहा "+digits+" ओवरड्यू काम हैं","overdue","hi"],
+    ["Manager ne bola "+n+" pending tasks hain","open","hi"],
+    ["My manager said "+n+" overdue tasks","overdue","en"],
+    ["Employee reported "+n+" open tasks","open","en"],
+  ]) test(text,()=>{
+    const intent=ownerIntent(text);
+    assert.deepEqual(intent,{kind:"work",metric,lang,claimed:n});
+    const expected=metric==="open"?7:3;
+    const reply=workloadReview({ok:true,data:{workload:rows}},intent);
+    assert.ok(reply.includes((lang==="hi"?"records mein ":"recorded ")+expected));
+    assert.match(reply,n===expected?/Matches|se match/:/Mismatch|Farq/);
+    assert.doesNotMatch(workloadReview({ok:false,data:{workload:rows}},intent),/ · 3 open| · 4 open/);
+  });
+}

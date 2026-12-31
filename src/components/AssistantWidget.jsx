@@ -52,7 +52,7 @@ export default function AssistantWidget({ openOnMount = false } = {}) {
 
   useEffect(() => {
     const openWithPrompt = (event) => {
-      const prompt = String(event?.detail?.prompt || "").trim().slice(0, 1000);
+      const prompt = String(event?.detail?.prompt || "").trim();
       if (!prompt) return;
       setError("");
       setDraft(prompt);
@@ -110,12 +110,13 @@ export default function AssistantWidget({ openOnMount = false } = {}) {
   }
 
   async function send(raw = draft) {
-    const content = String(raw || "").trim().slice(0, 1000);
+    const content = String(raw || "").trim();
     if ((!content && !attachment) || busy) return;
     // A clear text-only affirmation confirms the most recent pending draft
     // through the same idempotent endpoint as the visible Confirm & Save button.
     const lastIndex = messages.length - 1;
     const lastMessage = lastIndex >= 0 ? messages[lastIndex] : null;
+    if (content.length > 1200) return setError("Please shorten this message to 1,200 characters. Nothing was sent.");
     const pendingActions = lastMessage?.pendingActions || (lastMessage?.pendingAction ? [lastMessage.pendingAction] : []);
     const pendingKey = lastMessage?.idempotencyKey || lastMessage?.pendingAction?.idempotencyKey;
     if (!attachment && isAffirmativeConfirmation(content) && lastMessage?.role === "assistant" &&
@@ -128,7 +129,7 @@ export default function AssistantWidget({ openOnMount = false } = {}) {
     const sentAttachment = attachment;
     const sentAttachmentName = attachmentName;
     const sentAttachmentMimeType = attachmentMimeType;
-    const next = [...messages.filter((message) => !message.interrupted), { role: "user", content: content || (sentAttachment ? "Please inspect this attached file or image, describe what it shows, and extract any relevant business details. Do not create a record unless I ask." : ""), imageDataUrl: sentAttachment || null, attachmentName: sentAttachmentName, attachmentMimeType: sentAttachmentMimeType }];
+    const next = [...messages.filter((message) => !message.interrupted), { role: "user", content: content || (sentAttachment ? "Please inspect this attached file or image, describe what it shows, and extract any relevant business details. Read-only analysis. No draft or action requested." : ""), imageDataUrl: sentAttachment || null, attachmentName: sentAttachmentName, attachmentMimeType: sentAttachmentMimeType }];
     setMessages([...next, { role: "assistant", content: "", isStreaming: true }]);
     setAttachment(null);
     setAttachmentName("");
@@ -439,7 +440,7 @@ export default function AssistantWidget({ openOnMount = false } = {}) {
               <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={handleAttachmentChange} />
               <button type="button" onClick={() => imageInputRef.current?.click()} disabled={busy} aria-label="Attach receipt or image" title="Attach receipt or image" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-[#1749D8] disabled:opacity-50"><ImagePlus className="h-5 w-5" /></button>
               <button type="button" onClick={toggleVoiceInput} disabled={busy} aria-label={listening ? "Stop voice input" : "Start voice input"} title={listening ? "Stop voice input" : "Speak to Nova"} className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border disabled:opacity-50 ${listening ? "border-red-300 bg-red-50 text-red-600" : "border-slate-200 text-[#1749D8]"}`}>{listening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}</button>
-              <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={1000} placeholder="Ask Nova about your business…" className="h-11 min-w-0 flex-1 rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-blue-500" />
+              <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Ask Nova about your business…" className="h-11 min-w-0 flex-1 rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-blue-500" />
               <button type="submit" disabled={busy || (!draft.trim() && !attachment)} aria-label="Send message" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1749D8] text-white disabled:opacity-50"><Send className="h-4 w-4" /></button>
             </div>
           </form>

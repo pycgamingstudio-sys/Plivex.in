@@ -79,3 +79,11 @@ Memory edits compare the original revision and preserve ownership. Recurring rep
 Try “Growth experiment” in More reviews. Compare two groups with “INR test 50 12 3000 control 50 8 2100 spend 400”. The result is an observed comparison and does not prove causation. Regional links open official references for the workspace country. They do not provide automated legal updates.
 
 Local verification included 3,249 Node checks across the selected suites, including generated arithmetic cases. These are separate from the blueprint acceptance scenarios. Real phone, microphone, production migration and end-to-end authorization evidence remain outstanding. Keep this branch in draft until the release checks are complete.
+
+## Increment 11 • recovery and scope verification
+
+The composer keeps unsent text and attachments if the first save fails. A synchronous lock prevents overlapping sends in the same mounted conversation. History save failures after a reply are visible. Local Chromium with a test adapter verified 360px and 1280px input length, offline save, retry, double click and persistence. This does not prove delivery idempotency across devices.
+
+Requests over 1,200 characters must be shortened instead of silently dropping trailing instructions. Both channels pause for explicit recipient changes and additional negative commands, including media captions. Manager workload checks include 500 generated English, Hindi and Hinglish claim cases with fixed visible records and denied-access assertions.
+
+The isolated PGlite fixture was dumped and loaded into another engine. Two active tenants with the same currency produced different stock and sales totals. Cross-tenant reads, inactive memberships, restricted roles and previously answered events were rejected. The fixture substitutes auth helpers. Production backup recovery, real phone and microphone checks, independent language evaluation, manual review of blueprint fixtures and staged pilot results remain open. The 3,767 selected Node tests and 11 Deno fixture tests are not a count of completed blueprint cases.

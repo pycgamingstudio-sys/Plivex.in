@@ -22,9 +22,16 @@ export function pauseReply(input) {
   if (/^(?:नियम|नियम बताओ|नियम क्या है)$/.test(q)) return "किस विषय का नियम समझाऊँ — भुगतान, छूट या टैक्स?";
   if (/^(?:(?:na|nahi|nahin|main|mein|mai|ye|yeh|yah|wo|vo|is|iska|uska|to|toh)[ ,]+)*(?:amount|rakam|रकम)(?: (?:hai|h|tha|kitna hai|batao|matlab))?$/.test(q))
     return "Kis bill ya payment ki baat hai? Total chahiye ya baaki rakam?";
-  const command = /\b(?:send|pay|delete|remove|approve|save|record|transfer|bhej\w*|bhijwa\w*|hata\w*|payment (?:(?:mat|na|nahi) )?(?:karo|karna)|badlo|banao|add|create)\b|भेज|करना|करो|हटाओ/.test(q);
+  const delivery = /\b(?:send|forward|share|mail|email|pay|transfer|bhej\w*|bhijwa\w*)\b|भेज|भिजवा|फॉरवर्ड|शेयर|भुगतान/.test(q);
+  if (delivery && /\b(?:instead of|i meant|wrong recipient|wrong number|ki jagah|ke bajay|not to|or to)\b|की जगह|के बजाय|गलत नंबर/.test(q))
+    return /[\u0900-\u097f]|\b(?:jagah|bajay|bhej\w*)\b/.test(q)
+      ? "Final recipient ka naam aur contact dobara confirm karein. Koi naya action nahi liya."
+      : "Confirm the final recipient and contact in a fresh request. I took no new action.";
+  const command = delivery ||
+    /\b(?:delete|remove|approve|save|record|hata\w*|badlo|banao|add|create|post|issue|cancel|refund|submit|assign|process|likho|jodo)\b|हटा|मिटा|बना[ओन]|दर्ज|जोड़|मंजूर|स्वीकृत|सेव|जारी|डिलीट/.test(q) ||
+    /\b(?:mat|na|nahi|nahin|nhi|mt) (?:karo|karna)\b|(?:मत|नहीं|ना|न) कर/.test(q);
   if (!command) return null;
-  if (/\b(?:mat|nahi|nahin|nhi|dont|do not|never|hold off|don['’]t|not yet|na (?:bhej\w*|karo|karna))\b|(?:^|\s)(?:मत|नहीं|ना भेज)/.test(q))
+  if (/(?:^|[\s,])(?:मत|नहीं|नही|ना|न)(?=$|[\s,])|\b(?:stop|hold on|wait|ruk[o]?|rok do|mt|mat|nahi|nahin|nhi|dont|do not|never|hold off|don['’]t|not yet|na (?:kar\w*|dena|bhej\w*|share|send|pay|delete|forward))\b/.test(q))
     return /[\u0900-\u097f]|\b(?:mat|nahi|nahin|nhi|na)\b/.test(q)
       ? "Is message se koi naya action nahi liya. Pehle se scheduled kaam ka status alag se check karna hoga."
       : "I took no new action. Any earlier scheduled action still needs a separate status check.";
