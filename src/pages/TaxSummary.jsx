@@ -1,3 +1,4 @@
+import InvoiceTaxRegister from "@/components/workspace/InvoiceTaxRegister";
 import TaxLookup from "@/components/workspace/TaxLookup";
 import { formatMoney } from "@/lib/currency";
 import { useEffect, useState, useMemo } from "react";
@@ -119,6 +120,7 @@ export default function TaxSummary() {
     return (
       <PageShell icon={Receipt} title={experience ? `${experience.business.taxName} summary` : "Tax summary"} subtitle={experience ? `Tax capability for your ${experience.countryName} workspace.` : "Your workspace country could not be verified."}>
         <TaxLookup />
+        {experience && <InvoiceTaxRegister key={user.workspace_id} workspaceId={user.workspace_id} country={user.country_code} />}
         <div className="rounded-xl border bg-card p-5 space-y-3">
           <div><p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Tax calculation</p><p className="mt-1 text-base font-semibold">{calculationLabel}</p></div>
           <div><p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Invoice issuance</p><p className="mt-1 text-base font-semibold">{issuanceLabel}</p></div>
