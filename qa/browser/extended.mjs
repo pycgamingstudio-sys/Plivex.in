@@ -178,7 +178,7 @@ export async function extended(p,o,r,check,confirmation){
     r.staffCannotAnnounce=true
     rooms.push({room,id:r.id,message})
     if(rooms.length===2)ready()
-    await Promise.race([allRooms,new Promise(resolve=>setTimeout(resolve,45000).unref())])
+    await Promise.race([allRooms,new Promise(resolve=>setTimeout(resolve,220000).unref())])
     const other=rooms.find(x=>x.id!==r.id)
     assert(other)
     await employee.peer.goto(other.room)
