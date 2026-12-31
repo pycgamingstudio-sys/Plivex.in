@@ -131,3 +131,6 @@ A search with zero matches now explains how to reset the filter. Keep the first-
 ### Phase 30 quotation save
 Wait for the server record ID before closing the quotation form. Verify persistence after reload and inspect the downloaded A4 quotation. #520
 Apply supabase/migrations/20261230160000_workspace_quotation_notes.sql for the missing notes field. A missing column previously rejected even blank notes. Test a nonempty note after reloading.
+
+### Phase 30 · Post-issue editing
+Require an explicit new draft for edited issued invoice data. Preserve the original, confirm taxes again and issue separately only for a new sale. Check cancellation and stock totals in #520.

@@ -1,3 +1,4 @@
+import { trackIssuedEdit, freshInvoiceCopy } from "@/lib/issuedInvoiceEdit.mjs";
 import { hasDraftContent, verifiedClient } from "@/lib/invoiceStart.mjs";
 import UsageMeter from "@/components/UsageMeter";
 import { renderDocumentPages } from "@/lib/documentPages";
@@ -384,6 +385,20 @@ export default function Home() {
     return next;
   };
   const requireValid = async (options = {}) => {
+    if (invoice.issuedEdits && invoice.id && invoice.documentStatus === "issued") {
+      const copy = await confirmDraft(
+        "The original invoice stays unchanged. Only continue for a separate sale. Issuing a new invoice counts toward your plan and can reduce stock again.",
+        { title: "Use these changes in a new draft?", confirmLabel: "Create new draft" }
+      );
+      if (copy) {
+        setInvoice(freshInvoiceCopy(invoice, crypto.randomUUID()));
+        setErrors({});
+        setMobileTab("edit");
+        notify("New draft ready. Review the tax details and tap PDF to issue it.", "info", 6000);
+        requestAnimationFrame(() => document.getElementById("invoice-tax-choice")?.scrollIntoView({block:"center"}));
+      }
+      return false;
+    }
     const validationErrors = validate(options);
     const valid = Object.keys(validationErrors).length === 0;
     if (!valid) {
@@ -403,7 +418,7 @@ export default function Home() {
     return valid;
   };
   const editInvoice = change => setInvoice(current => {
-    const next = typeof change === "function" ? change(current) : change;
+    const next = trackIssuedEdit(current, typeof change === "function" ? change(current) : change);
     if (current.globalTax?.noTaxConfirmed && next.globalTax?.noTaxConfirmed &&
         ["business","client","issueDate","items","discount","discountType"].some(key => current[key] !== next[key])) {
       return { ...next, globalTax: { ...next.globalTax, noTaxConfirmed: false } };
