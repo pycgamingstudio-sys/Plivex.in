@@ -39,7 +39,21 @@ export async function phase30(p,o,r){
  r.editMsg=(await p.getByText(/issued invoice|correction|could not|already|cannot change|immutable|not allowed/i).allTextContents()).map(x=>x.slice(0,110)).slice(-3)
  r.stockAfter=await quantity(p,o).catch(()=>-1)
  }
- if(process.env.QA_EDIT)return
+ if(process.env.QA_EDIT){
+  const counts=[]
+  for(const [path,name] of [['workspace/sales','Download invoice PDF'],['invoice-history','Download old invoice PDF']]){
+   r.stage='meter '+path
+   await p.goto(o+'/'+path)
+   const [d]=await Promise.all([p.waitForEvent('download',{timeout:18000}),btn(name).click({timeout:12000})])
+   const file='qa-results/export'+counts.length+'.pdf'
+   await d.saveAs(file)
+   if(!exec('pdfinfo',file).includes('A4'))throw Error('Expected A4')
+   counts.push(exec('psql','-X','-Atc',"select sum(used) from plivex_billing.meters where resource='documents'").trim())
+   console.log('EXPORT_RESULT',path,counts.at(-1),r.stockAfter)
+  }
+  r.editOk=r.editOk&&counts.join(',')==='6,7'&&r.meter.join(',')==='t|0,t|1,t|2,t|2,t|3,t|4'&&r.meterAfter==='5'&&r.stockAfter===8
+  return
+ }
  r.stage='quotation form'
  await p.setViewportSize({width:1366,height:880})
  await p.goto(o+'/workspace/sales')
