@@ -446,11 +446,8 @@ export async function saveInvoiceToServer(inv, { issueInvoice = false } = {}) {
   const workspaceCountry = String(inv.workspaceCountryCode || "").trim().toUpperCase();
   const isGlobalWorkspaceInvoice = Boolean(workspaceCountry && workspaceCountry !== "IN");
   const workspaceCurrency = String(inv.workspaceCurrencyCode || "").trim().toUpperCase();
-  // Non-India workspaces currently use one verified base currency. A locally
-  // cached invoice draft may still carry the previous workspace currency after
-  // country onboarding; bind that draft to the newly verified base currency.
-  // This changes only the currency label, never the entered numeric amounts.
-  const invoiceToSave = isGlobalWorkspaceInvoice && /^[A-Z]{3}$/.test(workspaceCurrency)
+  const explicitFx = inv.invoiceFxBase === workspaceCurrency && Number(inv.invoiceFxRate)>0;
+  const invoiceToSave = isGlobalWorkspaceInvoice && !explicitFx && /^[A-Z]{3}$/.test(workspaceCurrency)
     ? { ...inv, currency: workspaceCurrency }
     : inv;
   const currency = String(invoiceToSave.currency || "").trim().toUpperCase();
@@ -461,7 +458,7 @@ export async function saveInvoiceToServer(inv, { issueInvoice = false } = {}) {
   if (!/^[A-Z]{3}$/.test(currency)) {
     throw new Error("Invoice currency is missing or invalid. Select the verified workspace base currency.");
   }
-  if (currency !== workspaceCurrency) {
+  if (currency !== workspaceCurrency && !explicitFx) {
     throw new Error(`Invoice currency (${currency}) must match the workspace base currency (${workspaceCurrency}). Reload the invoice editor and try again.`);
   }
   const signatureKey = issueInvoice ? `${sig}:issued` : sig;

@@ -4,7 +4,7 @@ import { useState } from "react";
 import PlanFeatureIcon from "@/components/PlanFeatureIcon";
 import { findDuplicateClient, searchWorkspaceClients, toInvoiceClient } from "@/global/crm/client-directory.js";
 import { KEYS, loadList, saveList, genId } from "@/lib/stores";
-import { SUPPORTED_CURRENCIES } from "@/lib/currency";
+import InvoiceCurrency, { convertPrice } from "./InvoiceCurrency";
 import { getCountryByCode } from "@/global/countries/country-registry.js";
 import { getCountryExperience } from "@/global/countries/country-experience.js";
 import HSNAutocomplete from "@/components/HSNAutocomplete";
@@ -93,7 +93,6 @@ function InvoiceEditor({ invoice: preview, editable = preview, setInvoice, user,
   const isGlobalWorkspace = Boolean(activeWorkspaceCountry && activeWorkspaceCountry !== "IN");
   const baseCurrencyCode = workspaceTaxProfile?.currencyCode || user?.currency_code || invoice.currency || "";
   const countryExperience = getCountryExperience(activeWorkspaceCountry);
-  const canUseMultiCurrency = activeWorkspaceCountry === "IN" && canAccess("multi_currency");
   const setBusiness = (key, value) => { setInvoice((old) => ({ ...old, business: { ...old.business, [key]: value } })); if (key === "name") onClearError("businessName"); };
   const setClient = (key, value) => { setInvoice((old) => ({ ...old, client: { ...old.client, [key]: value } })); if (key === "name") onClearError("clientName"); };
   const updateItem = (id, key, value) => {
@@ -105,10 +104,15 @@ function InvoiceEditor({ invoice: preview, editable = preview, setInvoice, user,
     const [type, recordId] = String(selection || "").split(":");
     const record = type === "stock" ? invoiceSelectableStock.find((item) => item.id === recordId) : type === "service" ? serviceItems.find((item) => item.id === recordId) : null;
     if (!record) return;
-    const mismatch = (record.currencyCode || baseCurrencyCode) !== invoice.currency;
+    const source = record.currencyCode || baseCurrencyCode;
+    const convert = source === baseCurrencyCode && source !== invoice.currency && Number(invoice.invoiceFxRate)>0;
+    const mismatch = source !== invoice.currency && !convert;
     const rate = type === "stock" ? record.price : record.rate;
+    let selectedRate;
+    try { selectedRate = mismatch ? "" : convert ? convertPrice(rate ?? 0, 1, invoice.invoiceFxRate) : Number(rate ?? 0); }
+    catch { onToast("Check the saved item price and exchange rate."); return; }
     setInvoice((old) => ({ ...old, items: old.items.map((item) => item.id === lineId
-      ? { ...item, description: record.name, rate: mismatch ? "" : Number(rate ?? 0) }
+      ? { ...item, description: record.name, rate: selectedRate }
       : item) }));
     onClearError(`item.${lineId}.description`);
     onClearError(`item.${lineId}.rate`);
@@ -133,7 +137,7 @@ function InvoiceEditor({ invoice: preview, editable = preview, setInvoice, user,
         {invoice.client.name.trim() && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-border px-3 py-2"><span className="text-[11px] text-muted-foreground">{findDuplicateClient(savedClients, invoice.client) ? "A matching client is already saved. Select it from the suggestions to fill the saved details." : "Save these contact details to reuse them from CRM and future invoices."}</span>{!findDuplicateClient(savedClients, invoice.client) && <button type="button" onClick={addClientToDirectory} className="min-h-8 rounded-lg border border-primary/30 px-3 text-[11px] font-semibold text-primary hover:bg-primary/5">Add to Clients</button>}</div>}
       </SectionCard>
       <SectionCard icon={CalendarDays} eyebrow="Control the details" title="Invoice settings">
-        <div className="grid gap-3 sm:grid-cols-2"><Field label="Invoice no."><input data-testid="input-invoice-number" className={inputClass} value={invoice.number} onChange={(e) => setInvoice((old) => ({ ...old, number: e.target.value }))} placeholder="INV-0001 (optional)" /></Field>{!canUseMultiCurrency ? <Field label={`Workspace base currency · ${baseCurrencyCode || invoice.currency}`}><div data-testid="workspace-base-currency" className={`${inputClass} flex min-h-10 items-center justify-between gap-2 bg-muted/40`}><span className="font-semibold">{baseCurrencyCode || invoice.currency}</span><span className="text-[10px] text-muted-foreground">Included on every plan</span></div><p className="mt-1.5 text-[10px] leading-4 text-muted-foreground">Invoices always use your Workspace's verified base currency. Additional currencies are a separate feature.</p>{!isGlobalWorkspace && <button type="button" onClick={onLocked} className="relative mt-1 flex min-h-7 items-center gap-1 pe-11 text-[10px] font-semibold text-primary hover:underline"><LockKeyhole className="h-3 w-3" />Unlock additional currencies<PlanFeatureIcon feature="multi_currency" /></button>}</Field> : <Field label="Currency"><div className="relative"><PlanFeatureIcon feature="multi_currency" className="end-7 top-3" /><select data-testid="select-currency" className={inputClass} value={invoice.currency} onChange={(e) => setInvoice((old) => ({ ...old, currency: e.target.value }))}>{SUPPORTED_CURRENCIES.map((currency) => <option key={currency.code} value={currency.code}>{currency.label}</option>)}</select></div></Field>}<Field label="Issue date" error={errors.issueDate}><input data-testid="input-issue-date" type="date" onClick={openPicker} className={withErrorClass(dateInputClass, errors.issueDate)} value={invoice.issueDate} onChange={(e) => { setInvoice((old) => ({ ...old, issueDate: e.target.value })); if (e.target.value) onClearError("issueDate"); }} /></Field><Field label="Due date"><input data-testid="input-due-date" type="date" min={invoice.issueDate || undefined} onClick={openPicker} className={dateInputClass} value={invoice.dueDate} onChange={(e) => setInvoice((old) => ({ ...old, dueDate: e.target.value }))} /></Field></div>
+        <div className="grid gap-3 sm:grid-cols-2"><Field label="Invoice no."><input data-testid="input-invoice-number" className={inputClass} value={invoice.number} onChange={(e) => setInvoice((old) => ({ ...old, number: e.target.value }))} placeholder="INV-0001 (optional)" /></Field><InvoiceCurrency key={user?.workspace_id} base={baseCurrencyCode} invoice={invoice} setInvoice={setInvoice} workspaceId={user?.workspace_id} className={inputClass}/><Field label="Issue date" error={errors.issueDate}><input data-testid="input-issue-date" type="date" onClick={openPicker} className={withErrorClass(dateInputClass, errors.issueDate)} value={invoice.issueDate} onChange={(e) => { setInvoice((old) => ({ ...old, issueDate: e.target.value })); if (e.target.value) onClearError("issueDate"); }} /></Field><Field label="Due date"><input data-testid="input-due-date" type="date" min={invoice.issueDate || undefined} onClick={openPicker} className={dateInputClass} value={invoice.dueDate} onChange={(e) => setInvoice((old) => ({ ...old, dueDate: e.target.value }))} /></Field></div>
         {!isGlobalWorkspace && <div className="mt-3"><Field label="Your UPI ID / VPA" hint="Optional · adds a pay QR"><input data-testid="input-upi-id" className={inputClass} value={invoice.upiId || ""} onChange={(e) => setInvoice((old) => ({ ...old, upiId: e.target.value }))} placeholder="9876543210@paytm" /></Field><label className="mt-2 flex items-start gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={invoice.shareUpiPayment === true} onChange={(e) => setInvoice((old) => ({ ...old, shareUpiPayment: e.target.checked }))} /><span>Show UPI pay link and QR on the customer invoice-share page</span></label></div>}
       </SectionCard>
       <SectionCard icon={FileText} eyebrow="What you did" title="Line items" action={<span className="font-mono-ui text-[10px] text-muted-foreground">{invoice.items.length.toString().padStart(2, "0")} items</span>}>

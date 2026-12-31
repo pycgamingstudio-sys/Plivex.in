@@ -12,7 +12,7 @@ export function invoiceSaveSignature(inv) {
     inv.business?.name,
     inv.issueDate,
     inv.dueDate,
-    inv.currency,
+    inv.currency, inv.invoiceFxRate, inv.invoiceFxBase,
     inv.taxMode,
     inv.taxRate,
     inv.discountType,
