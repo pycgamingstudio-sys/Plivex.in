@@ -177,7 +177,7 @@ export async function extended(p,o,r,check,confirmation){
     assert.equal(await audience.locator('option[value=announcements]').count(),0)
     r.staffCannotAnnounce=true
     rooms.push({room,id:r.id,message})
-    if(rooms.length===7)ready()
+    if(rooms.length===2)ready()
     await Promise.race([allRooms,new Promise(resolve=>setTimeout(resolve,45000).unref())])
     const other=rooms.find(x=>x.id!==r.id)
     assert(other)

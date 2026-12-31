@@ -294,7 +294,7 @@ async function people(p,o,r,confirmation){
    }
    return (await p.getByText(/Available in Business/).count())?'Business gate':'opened'
  })
- if(++arrived===(process.env.QA_PAY?5:7))release()
+ if(++arrived===(process.env.QA_PAY?5:2))release()
  await Promise.race([allReady,new Promise(resolve=>setTimeout(resolve,50000).unref())])
  await check(p,r,'enterprise',async()=>{
   assert.equal(process.env.PGDATABASE,'plivex_migration_replay')
