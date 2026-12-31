@@ -86,26 +86,7 @@ begin
       raise exception 'invoice_plan_unavailable';
     end if;
     if new.invoice_snapshot->>'invoiceFxBase'=v_functional_currency and new.invoice_snapshot->>'currency'=new.currency
-       and coalesce(new.invoice_snapshot->>'invoiceFxRate','') ~ '^[0-9]{1,9}([.][0-9]{1,10})?,r.effective_date,r.rate_type,r.observed_at
-      into v_rate,v_source,v_rate_date,v_rate_type,v_observed_at
-    from public.workspace_fx_rates r
-    where r.workspace_id=new.workspace_id and r.from_currency=upper(new.currency)
-      and r.to_currency=v_functional_currency and r.effective_date<=new.issue_date
-    order by r.effective_date desc limit 1;
-    if not found then raise exception using errcode='23514',message='invoice_fx_rate_missing_for_issuance'; end if;
-    end if;
-  end if;
-  new.functional_currency_code:=v_functional_currency;
-  new.fx_rate_used:=v_rate;
-  new.fx_rate_source:=v_source;
-  new.fx_rate_effective_date:=v_rate_date;
-  new.fx_rate_type:=v_rate_type;
-  new.fx_rate_observed_at:=v_observed_at;
-  new.fx_snapshot_status:='captured';
-  return new;
-end;
-$function$
- then
+       and coalesce(new.invoice_snapshot->>'invoiceFxRate','') ~ '^[0-9]{1,9}([.][0-9]{1,10})?$' then
       v_rate:=(new.invoice_snapshot->>'invoiceFxRate')::numeric;
       if v_rate<=0 then raise exception 'invoice_fx_rate_invalid'; end if;
       v_source:='manual'; v_rate_type:='manual'; v_observed_at:=now(); v_rate_date:=new.issue_date;
