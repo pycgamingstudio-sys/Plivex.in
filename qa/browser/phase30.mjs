@@ -7,17 +7,36 @@ export async function phase30(p,o,r){
  if(!process.env.QA_QUOTE){
  r.stage='edit issued invoice'
  await p.getByTestId(/^input-item-rate-/).fill('501')
- const edit=p.waitForEvent('download',{timeout:7500}).catch(()=>null)
- await p.getByTestId('button-download-topbar').click()
- const dl=await edit
- r.edit=dl?'downloaded':'blocked'
- if(dl)await dl.saveAs('qa-results/edit.pdf')
- r.afterEdit=exec('psql','-X','-Atc',"select count(*),sum(total) from public.invoices where not is_draft").trim()
+ const pdfButton=p.getByTestId('button-download-topbar')
+ const rows=()=>exec('psql','-X','-Atc',"select count(*),count(distinct number),count(distinct client_id),sum(total)::int,count(*) filter(where total=10000) from public.invoices where not is_draft").trim()
+ const noTax=p.getByRole('checkbox',{name:/I confirm I am not required to charge/})
+ r.taxCleared=!await noTax.isChecked()
+ await pdfButton.click()
+ r.stage='cancel draft copy'
+ await btn('Cancel').click()
+ r.cancelled=rows()
+ await pdfButton.click()
+ r.stage='new draft'
+ await btn('Create new draft').click()
+ r.draftCount=rows()
+ await noTax.check()
+ r.stage='new PDF'
+ const [dl]=await Promise.all([p.waitForEvent('download',{timeout:20000}),pdfButton.click()])
+ await dl.saveAs('qa-results/edit.pdf')
+ r.newNumber=dl.suggestedFilename()!==r.issuedFile
+ r.afterEdit=rows()
+ const info=exec('pdfinfo','qa-results/edit.pdf')
+ exec('pdftoppm','-f','1','-singlefile','-scale-to','2200','-png','qa-results/edit.pdf','qa-results/edit')
+ const ocr=exec('tesseract','qa-results/edit.png','stdout','--psm','6')
+ r.newContent=/Banana/i.test(ocr)&&/10[,. ]?020/.test(ocr)&&info.includes('A4')&&/Pages:\s+1\b/.test(info)
+ r.editOk=r.taxCleared&&r.cancelled==='2|2|1|10250|1'&&r.draftCount===r.cancelled&&r.afterEdit==='3|3|1|20270|1'&&r.newNumber&&r.newContent
+ console.log('EDIT_RESULT',r.taxCleared,r.cancelled,r.draftCount,r.afterEdit,r.newNumber,r.newContent)
  r.stage='stock check'
  await p.setViewportSize({width:1366,height:880})
  r.editMsg=(await p.getByText(/issued invoice|correction|could not|already|cannot change|immutable|not allowed/i).allTextContents()).map(x=>x.slice(0,110)).slice(-3)
  r.stockAfter=await quantity(p,o).catch(()=>-1)
  }
+ if(process.env.QA_EDIT)return
  r.stage='quotation form'
  await p.setViewportSize({width:1366,height:880})
  await p.goto(o+'/workspace/sales')

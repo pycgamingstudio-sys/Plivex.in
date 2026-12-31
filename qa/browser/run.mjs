@@ -142,7 +142,7 @@ async function exercise([country,name,currency],n){
        await invoice(login,origin,result,currency,true)
        result.repeat=result.stage
        await phase30(login,origin,result)
-       return result.quoteOk&&result.stockAfter===8&&result.first==='pdf checked'&&result.repeat==='pdf checked'&&result.links===(process.env.QA_INDIA?'2|1|2|0':'2|1|2|2')
+       return result.editOk&&result.stockAfter===8&&result.first==='pdf checked'&&result.repeat==='pdf checked'&&result.links===(process.env.QA_INDIA?'2|1|2|0':'2|1|2|2')
      }
      try { await quickInvoice(login,result,currency) }
      catch(err) { result.quickInvoice='failed'; result.quickFailure=err.message.split('\n')[0].slice(0,95) }
