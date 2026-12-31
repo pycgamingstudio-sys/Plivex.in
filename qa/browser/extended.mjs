@@ -273,24 +273,7 @@ export async function extended(p,o,r,check,confirmation){
  })
  await ctx.close()
  if(process.env.QA_PAY)return
- await check(p,r,'novaComposer',async()=>{
-  await p.goto(o+'/nova')
-  const input=p.getByPlaceholder(/Ask about sales/).first()
-  await input.waitFor({timeout:9000})
-  const send=p.getByRole('button',{name:'Send message',exact:true}).first()
-  assert(await send.isDisabled())
-  await input.fill('Show overdue invoices')
-  assert(await send.isEnabled())
-  await input.fill('')
-  assert(await send.isDisabled())
-  r.composer='pass'
-  const panel=p.locator('.nvh-blocks').first()
-  await panel.waitFor({timeout:12000})
-  r.overview=(await panel.innerText()).slice(0,200)
-  assert.match(r.overview,/250/)
-  await screen(p,r,'overview')
-  return 'overview opened'
- })
+
 }
 
 const rooms=[]

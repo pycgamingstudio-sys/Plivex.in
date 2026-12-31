@@ -284,8 +284,12 @@ const allReady=new Promise(resolve=>release=resolve)
 async function people(p,o,r,confirmation){
  await check(p,r,'payroll',async()=>{
    await p.goto(o+'/workspace/payroll')
-   await p.getByText(/Available in Business|Draft payroll run|Employee payroll|Payroll demo|Payroll is|Payroll rules|Payroll setup|Payroll · .{2} · .{3} · Beta/i).first().waitFor({timeout:9500})
+   await p.getByText(/Available in Business|Draft payroll run|Employee payroll|Payroll · Free 10-day demo|Payroll demo|Payroll is|Payroll rules|Payroll setup|Payroll · .{2} · .{3} · Beta/i).first().waitFor({timeout:9500})
    await p.screenshot({path:'qa-results/'+r.id+'-payroll.png',fullPage:true})
+   if(await p.getByRole('heading',{name:'Payroll · Free 10-day demo'}).count()){
+     await p.getByRole('heading',{name:'Payslips',exact:true}).first().waitFor()
+     return 'demo and payslips visible'
+   }
    return (await p.getByText(/Available in Business/).count())?'Business gate':'opened'
  })
  if(++arrived===(process.env.QA_PAY?5:7))release()
@@ -423,6 +427,21 @@ async function people(p,o,r,confirmation){
   await check(p,r,'campaignConsent',async()=>{
    const result=execFileSync('psql',['-X','-v','ON_ERROR_STOP=1','-f','qa/browser/sql/campaign.sql','-v','qa_email=shop-'+r.id.toLowerCase()+'@example.test'],{encoding:'utf8',stdio:['ignore','pipe','inherit']})
    assert.match(result,/ROLLBACK/)
+  })
+  if(r.id==='GB-01')await check(p,r,'legacyAudience',async()=>{
+    assert.equal(process.env.PGDATABASE,'plivex_migration_replay')
+    execFileSync('psql',['-X','-v','ON_ERROR_STOP=1','-c',"insert into public.workspace_marketing_audiences(id,workspace_id,country_code,name,company_filter,created_by) select gen_random_uuid(),p.workspace_id,'GB','Elm legacy','Elm Supplies',p.id from public.profiles p join auth.users u on u.id=p.id cross join generate_series(1,4) where u.email='shop-gb-01@example.test'"])
+    await p.goto(o+'/workspace/campaigns')
+    await p.getByText('Saved audiences (4)',{exact:true}).waitFor({timeout:10000})
+    const select=p.getByRole('combobox',{name:'Audience',exact:true})
+    const labels=await select.locator('option').filter({hasText:'Elm legacy'}).allTextContents()
+    assert.equal(new Set(labels).size,4)
+    const ref=labels[2].split('#').at(-1)
+    await p.getByLabel('Search saved audiences').fill('#'+ref)
+    const use=p.getByRole('button',{name:'Use this audience'})
+    await use.click({timeout:5000})
+    assert.equal((await select.inputValue()).slice(0,8),ref)
+    await p.screenshot({path:'qa-results/GB-legacy.png',fullPage:true})
   })
   if(!process.env.QA_DEEP)await apps(p,o,r,check)
   if(!process.env.QA_DEEP)await readPlans(p,o,r,check)

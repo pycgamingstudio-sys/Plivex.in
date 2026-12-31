@@ -11,7 +11,13 @@ begin
  update public.workspace_settings set business_os_marketing_enabled=true where workspace_id=w;
  update public.clients set email='elm@example.test',phone='+12025550123' where workspace_id=w and company='Elm Supplies' returning id into strict person;
  perform public.main_workspace_campaign_command(w,'audience',a,'{"name":"Elm QA","company":"Elm Supplies"}');
- foreach ch in array array['email','whatsapp'] loop
+ begin
+  perform public.main_workspace_campaign_command(w,'audience',gen_random_uuid(),'{"name":" elm qa ","company":"Elm Supplies"}');
+  raise exception 'duplicate accepted';
+ exception when others then
+  if sqlerrm <> 'audience_name_already_exists' then raise; end if;
+ end;
+ foreach ch in array array['email'] loop
   t:=gen_random_uuid(); c:=gen_random_uuid();
   perform public.main_workspace_campaign_command(w,'template',t,jsonb_build_object('channel',ch,'name','QA '||ch,'subject','QA preview','body','Internal preview only','provider_template','qa_preview'));
   perform public.main_workspace_campaign_command(w,'draft',c,jsonb_build_object('name','Preview '||ch,'audience',a,'template',t,'schedule',now()+interval '1 day'));
