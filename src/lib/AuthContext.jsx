@@ -92,6 +92,7 @@ export const AuthProvider = ({ children }) => {
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
   const [isLoadingPublicSettings, setIsLoadingPublicSettings] = useState(true);
   const [authError, setAuthError] = useState(null);
+  const [slowWorkspaceStart, setSlowWorkspaceStart] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [appPublicSettings, setAppPublicSettings] = useState(null); // Contains only { id, public_settings }
 
@@ -130,8 +131,17 @@ export const AuthProvider = ({ children }) => {
   // Never let a stalled network/auth request leave the app stuck on a blank loading screen.
   // This releases the public UI after 15 seconds; a slower auth check may still finish later.
   useEffect(() => {
-    if (!isLoadingAuth && !isLoadingPublicSettings) return undefined;
+    if (!isLoadingAuth && !isLoadingPublicSettings) {
+      setSlowWorkspaceStart(false);
+      return undefined;
+    }
     const startupTimeout = window.setTimeout(() => {
+      // A delayed session is not a signed-out session. Keep the requested
+      // workspace route until the actual auth result arrives.
+      if (window.location.pathname.startsWith("/workspace/") || window.location.pathname.startsWith("/platform/")) {
+        setSlowWorkspaceStart(true);
+        return;
+      }
       console.error('[Plivex] Startup checks exceeded 15 seconds; releasing the loading screen.');
       setIsLoadingAuth(false);
       setIsLoadingPublicSettings(false);
@@ -319,6 +329,7 @@ export const AuthProvider = ({ children }) => {
       isLoadingAuth,
       isLoadingPublicSettings,
       authError,
+      slowWorkspaceStart,
       authChecked,
       appPublicSettings,
       logout,

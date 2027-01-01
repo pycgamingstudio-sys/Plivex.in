@@ -115,15 +115,36 @@
       </main>
     </div>
     <script>
+      // Retry only an unmounted app on ordinary workspace pages. Never replay
+      // callbacks, invitation links or a page where a user could have edited data.
+      (function () {
+        function recoverStartup() {
+          if (!document.getElementById('plivex-boot-fallback') ||
+              !/^\/(?:workspace\/[a-z0-9-]+|tax-summary|invoice-builder)?$/.test(location.pathname) ||
+              location.search || location.hash || !navigator.onLine) return;
+          try {
+            var key = 'plivex:boot-retry';
+            if (sessionStorage.getItem(key)) return;
+            sessionStorage.setItem(key, '1');
+            location.reload();
+          } catch (_) { /* Manual reload remains available without storage. */ }
+        }
+        window.addEventListener('error', function (event) {
+          if (event.target && event.target.tagName === 'SCRIPT' && event.target.type === 'module') recoverStartup();
+        }, true);
+        window.addEventListener('online', recoverStartup, { once: true });
+        window.setTimeout(recoverStartup, 25000);
+      })();
       window.setTimeout(function () {
         var fallback = document.getElementById('plivex-boot-fallback');
         if (!fallback || !fallback.isConnected) return;
         var notice = document.createElement('p');
         notice.setAttribute('role', 'status');
         notice.style.cssText = 'max-width:700px;margin:0 auto 24px;padding:14px 20px;border:1px solid #BFDBFE;border-radius:12px;background:#fff;color:#123BB0;text-align:center;font:14px/1.5 system-ui,sans-serif';
-        notice.textContent = 'The interactive app is taking longer than expected. You can still explore Plivex features or reload this page.';
+        notice.textContent = 'Plivex is taking longer than expected. Check your connection or reload this page.';
         var link = document.createElement('a');
         link.href = window.location.href;
+        link.onclick = function (event) { event.preventDefault(); window.location.reload(); };
         link.textContent = ' Reload';
         link.style.cssText = 'color:#123BB0;font-weight:700';
         notice.appendChild(link);
