@@ -6,9 +6,9 @@ import { countries } from "./guides.mjs";
 
 const links = {
   Products: products.map(([id,name]) => [name, "/explore/"+id+"/"]),
-  Solutions: [["Industries","/solutions/"],["Team roles","/solutions/#roles"],["Business size","/solutions/#size"]],
+  Solutions: [["Who is Plivex for?","#who"],["Industries","/solutions/"],["Team roles","/solutions/#roles"],["Business size","/solutions/#size"]],
   Countries: countries.map(([name],i) => [name,"/"+regions[i]+"/"]),
-  Resources: [["Plivex Academy","/academy/"],["Guides","/blog/"],["Calculators & templates","/tools/"],["Trust centre","/trust/"],["About Plivex","/about"],["Contact","/contact-us"]]
+  Resources: [["Nova AI articles","/blog/#nova"],["Plivex Academy","/academy/"],["Guides","/blog/"],["Calculators & templates","/tools/"],["Trust centre","/trust/"],["About Plivex","/about"],["Contact","/contact-us"]]
 };
 
 export function DiscoveryMenu() {

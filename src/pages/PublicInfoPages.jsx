@@ -1,3 +1,4 @@
+import BusinessAudience from "@/components/landing/BusinessAudience";
 import { Link, useLocation } from "react-router-dom";
 import { useEffect } from "react";
 import { ArrowLeft, ArrowRight, Receipt, Users, Wallet, BarChart3, Package, ShieldCheck } from "lucide-react";
@@ -89,12 +90,12 @@ export function AboutPage() {
     <div className="rounded-3xl border border-[#E8E7EF] bg-white p-3.5 shadow-[0_12px_40px_rgba(23,73,216,.06)] sm:p-8">
       <div className="mb-6 flex flex-col items-start gap-4 rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-white p-5 sm:flex-row sm:items-center">
         <img src="/images/yashvant-sharma.webp" alt="Yashvant Sharma, Developer of Plivex" width="88" height="88" loading="eager" className="h-20 w-20 rounded-full border-4 border-white object-cover shadow-sm sm:h-22 sm:w-22" />
-        <div><p className="text-xs font-bold uppercase tracking-wider text-blue-700">Developer</p><h2 className="mt-1 text-xl font-bold">Yashvant Sharma</h2><p className="mt-1 text-sm text-slate-600">Developer of Plivex</p><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-700">Building practical business software to make everyday billing and business management simpler for small businesses.</p></div>
+        <div><p className="text-xs font-bold uppercase tracking-wider text-blue-700">Developer</p><h2 className="mt-1 text-xl font-bold">Yashvant Sharma</h2><p className="mt-1 text-sm text-slate-600">Developer of Plivex</p><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-700">Building practical business software to make everyday billing and business management simpler for independent professionals and enterprise teams.</p></div>
       </div>
       <section aria-labelledby="ownership-heading" className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
         <p className="text-xs font-bold uppercase tracking-wider text-blue-700">Business ownership</p>
         <h2 id="ownership-heading" className="mt-1 text-xl font-bold text-slate-900">Meet the owner of Plivex</h2>
-        <p className="mt-3 text-sm leading-6 text-slate-600">Plivex is owned by Virendra Sharma. The idea behind Plivex is simple: make everyday billing and business organisation easier for small businesses, with practical tools that bring invoices, customers, expenses and stock together.</p>
+        <p className="mt-3 text-sm leading-6 text-slate-600">Plivex is owned by Virendra Sharma. The idea behind Plivex is simple: make everyday billing and business organisation easier for businesses of every size, from solo founders to companies coordinating payroll, warehouses and financial reporting.</p>
         <p className="mt-2 text-sm leading-6 text-slate-600">Yashvant Sharma leads the product's development as Developer, working to turn that purpose into a straightforward, useful platform. We value clear communication, dependable service and continuous improvement based on real business needs.</p>
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
           <a href="mailto:virendra.sharma99978@gmail.com" className="rounded-xl border border-slate-200 p-4 transition hover:border-blue-300 hover:bg-blue-50/50">
@@ -108,6 +109,7 @@ export function AboutPage() {
         </div>
         <p className="mt-3 text-xs text-slate-500">For product support, please contact <a href="mailto:support@plivex.in" className="font-semibold text-blue-700 underline underline-offset-2">support@plivex.in</a>.</p>
       </section>
+      <BusinessAudience />
       <AboutSection />
     </div>
   </PublicShell>;

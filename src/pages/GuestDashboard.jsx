@@ -1,3 +1,4 @@
+import BusinessAudience from "@/components/landing/BusinessAudience";
 import { Catalogue, DiscoveryMenu, Journey } from "@/components/landing/Explore";
 import { regions } from "@/components/landing/catalog.mjs";
 import { countries } from "@/components/landing/guides.mjs";
@@ -93,6 +94,7 @@ export default function GuestDashboard() {
           </div>
         </section>
         <Journey hindi={hindi} />
+        <BusinessAudience />
         <Catalogue />
         <section className="rounded-3xl border border-blue-100 bg-white p-5 sm:p-9">
           <h3 className="text-lg font-bold">Invoicing in seven countries</h3>
