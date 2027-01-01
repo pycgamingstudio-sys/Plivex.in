@@ -8,7 +8,7 @@ test('all linked guides are static, canonical and in the sitemap', () => {
   blog().generateBundle.call({emitFile({fileName, source}) {
     if(fileName.endsWith('.html')) pages.set('/'+fileName.replace(/index\.html$/, ''), source)
   }})
-  assert.equal(pages.size, 60)
+  assert.equal(pages.size, 87)
   const sitemap = readFileSync('public/sitemap.xml','utf8')
   for (const [path,html] of pages) {
     const url = 'https://www.plivex.in'+path
@@ -58,4 +58,17 @@ test('each area has a distinct Academy lesson and Hindi summary', () => {
     paths.add(path)
   }
   assert.equal(paths.size,products.length)
+})
+
+import { novaArticles, businessArticles } from './plivex-editorial.mjs'
+test('enterprise audiences link to product detail and both editorial series cover every category', () => {
+  const source = readFileSync('src/components/landing/BusinessAudience.jsx','utf8')
+  for (const key of ['inventory','people','money','access']) {
+    assert.ok(source.includes('"'+key+'"'))
+    assert.ok(directory().has('/explore/'+key+'/'))
+  }
+  for (const [series, count] of [[novaArticles,15],[businessArticles,12]]) {
+    assert.equal(new Set(series.map(row=>row[1])).size,count)
+    assert.equal(new Set(series.map(row=>row[2])).size,count)
+  }
 })

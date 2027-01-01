@@ -63,9 +63,9 @@ export default function AboutSection({ showFounderPhotos = true } = {}) {
       <div className="overflow-hidden rounded-3xl border border-[#E8E7EF] bg-white shadow-[0_12px_40px_rgba(23,73,216,.06)]">
         <div className="bg-gradient-to-br from-[#1749D8] to-[#123BB0] p-6 text-white sm:p-8">
           <div className="flex items-center gap-2"><Sparkles className="h-4 w-4" /><p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">About Plivex</p></div>
-          <h2 className="mt-2 text-[22px] font-bold leading-tight sm:text-[28px]">Smart invoicing with your built-in AI Business Assistant.</h2>
+          <h2 className="mt-2 text-[22px] font-bold leading-tight sm:text-[28px]">Sales, stock, finance and people in one workspace.</h2>
           <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-white/85">
-            Plivex brings invoicing, quotations, customer records, expenses, inventory and business reports together in one web workspace. It is designed for retailers, wholesalers, distributors, freelancers, service providers and small teams that want everyday billing work organised in one place. Tax rules, currency formats and available payment methods are configured for the workspace country. Plivex brings the same connected business workspace to teams wherever they operate.
+            Plivex brings invoicing, quotations, customer records, expenses, inventory and business reports together in one web workspace. Independent professionals can manage their own billing. Larger teams can coordinate purchasing, warehouse transfers, payroll reviews and approvals across departments. Tax rules, currency formats and available payment methods are configured for the workspace country. Plivex brings the same connected business workspace to teams wherever they operate.
           </p>
           <div className="mt-5 flex items-center gap-3 rounded-2xl border border-white/20 bg-white/10 p-3">
             {showFounderPhotos && <img src="/images/yashvant-sharma.webp" alt="Yashvant Sharma, Developer of Plivex" width="56" height="56" loading="lazy" decoding="async" className="h-14 w-14 shrink-0 rounded-full border-2 border-white/70 object-cover object-center" />}
@@ -105,16 +105,6 @@ export default function AboutSection({ showFounderPhotos = true } = {}) {
             ))}
           </div>
 
-          <div className="mt-8">
-            <h3 className="text-[16px] font-bold text-slate-900">Who is Plivex for?</h3>
-            <p className="mt-1 text-[12px] text-slate-500">Common business workflows Plivex is designed to support.</p>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-2xl border border-[#E5E7EB] p-4"><h4 className="text-[13px] font-bold text-slate-900">Retail shops</h4><p className="mt-1.5 text-[12px] leading-relaxed text-slate-600">Prepare customer bills, keep track of stock, and review sales and expenses.</p></div>
-              <div className="rounded-2xl border border-[#E5E7EB] p-4"><h4 className="text-[13px] font-bold text-slate-900">Wholesalers &amp; distributors</h4><p className="mt-1.5 text-[12px] leading-relaxed text-slate-600">Create invoices and quotations, manage customer records, and monitor inventory.</p></div>
-              <div className="rounded-2xl border border-[#E5E7EB] p-4"><h4 className="text-[13px] font-bold text-slate-900">Freelancers &amp; service providers</h4><p className="mt-1.5 text-[12px] leading-relaxed text-slate-600">Send quotations and invoices, record expenses, and organise client details.</p></div>
-              <div className="rounded-2xl border border-[#E5E7EB] p-4"><h4 className="text-[13px] font-bold text-slate-900">Small teams</h4><p className="mt-1.5 text-[12px] leading-relaxed text-slate-600">Use team roles and a shared workspace to organise day-to-day billing work.</p></div>
-            </div>
-          </div>
           <div className="mt-6 border-t border-[#E5E7EB] pt-6">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">About the developer</p>
             <div className="mt-3 flex items-center gap-4">

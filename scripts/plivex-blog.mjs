@@ -1,6 +1,8 @@
+import { novaArticles, businessArticles } from './plivex-editorial.mjs'
 import { directory, templates } from './plivex-directory.mjs'
 import { guides } from '../src/components/landing/guides.mjs'
 
+const articles = [...novaArticles, ...businessArticles, ...guides]
 const origin = 'https://www.plivex.in'
 const escape = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;')
 export function renderGuide(entry) {
@@ -10,7 +12,7 @@ export function renderGuide(entry) {
   const path = '/blog/' + (slug ? slug + '/' : '')
   const url = origin + path
   const schema = { '@context':'https://schema.org', '@type':slug ? 'BlogPosting' : 'Blog', headline:title, description:intro, url, author:{ '@type':'Organization', name:'Plivex', url:origin } }
-  const links = guides.filter(item => item !== entry).map(([id,label,heading]) =>
+  const cards = list => list.filter(item => item !== entry).map(([id,label,heading]) =>
     '<a href="/blog/'+id+'/"><small>'+escape(label)+'</small>'+escape(heading)+'</a>').join('')
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(title)} | Plivex</title><meta name="description" content="${escape(intro)}"><link rel="canonical" href="${url}">
@@ -20,11 +22,12 @@ export function renderGuide(entry) {
 <main><article><small>${escape(category)}</small><h1>${escape(title)}</h1><p>${escape(intro)}</p>
 ${slug ? '<h2>Work through an example</h2><p>'+escape(example)+'</p><h2>Before you finish</h2><p>'+escape(review)+'</p>' : ''}
 <p>Feature availability depends on your country and <a href="/pricing">plan</a>.</p></article>
-<h2>Explore Plivex guides</h2><section>${links}</section></main></body></html>`
+${entry ? '<h2>Keep reading</h2><section>'+cards([articles[(articles.indexOf(entry)+1)%articles.length],articles[(articles.indexOf(entry)+2)%articles.length]])+'</section><p><a href="/blog/">All guides →</a></p>' :
+  '<h2 id="nova">Nova AI · Business decisions</h2><p>Illustrative scenarios for human review. Check which channels and integrations your workspace supports.</p><section>'+cards(novaArticles)+'</section><h2>Operating a business</h2><section>'+cards(businessArticles)+'</section><h2>Workflow and country guides</h2><section>'+cards(guides)+'</section>'}</main></body></html>`
 }
 
 export default function blog() {
-  const pages = new Map([undefined, ...guides].map(entry => [
+  const pages = new Map([undefined, ...articles].map(entry => [
     '/blog/' + (entry ? entry[0]+'/' : ''), renderGuide(entry)
   ]))
   for (const [path, html] of directory()) pages.set(path, html)
@@ -50,4 +53,3 @@ export default function blog() {
     }
   }
 }
-
