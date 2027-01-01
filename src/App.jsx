@@ -196,7 +196,7 @@ const AuthenticatedApp = () => {
       <Route path="/workspace/crm" element={<HomeGate initialTab="crm" />} />
       <Route path="/workspace/stock" element={<HomeGate initialTab="stock" />} />
       <Route path="/workspace/warehouses" element={<HomeGate initialTab="warehouses" />} />
-      <Route path="/workspace/reconciliation" element={<HomeGate initialTab="reconciliation" />} />
+      <Route path="/workspace/reconciliation" element={<Navigate to="/platform/finance/bank-accounting" replace />} />
       <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/" replace />} />}>
         <Route element={<AppLayout />}>
           <Route path="/controls" element={<Controls />} />
