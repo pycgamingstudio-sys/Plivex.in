@@ -45,7 +45,7 @@ test("Sales document UI retains each idempotency key until a successful save",()
   assert.match(panel,/orderKey/);
   assert.match(panel,/noteKey/);
   assert.match(panel,/challanKeys/);
-  assert.match(panel,/if\(ok\)setOrderKey\(crypto\.randomUUID\(\)\)/);
+  assert.match(panel,/if\(ok\)\{setOrderKey\(crypto\.randomUUID\(\)\);setOrderForm\(emptyOrder\(\)\);\}/);
 });
 
 test("Sales RPCs validate JSON arrays safely and reject non-finite quantities",()=>{
