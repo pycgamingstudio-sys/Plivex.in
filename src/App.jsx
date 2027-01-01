@@ -87,7 +87,7 @@ const PublicSupplierOnboardingPage = lazy(() => import("./pages/PublicSupplierOn
 
 const AuthenticatedApp = () => {
   const { planLoading } = usePaywall();
-  const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin, isAuthenticated, user, logout } = useAuth();
+  const { isLoadingAuth, isLoadingPublicSettings, slowWorkspaceStart, authError, navigateToLogin, isAuthenticated, user, logout } = useAuth();
 
   const { pathname } = useLocation();
 
@@ -110,6 +110,15 @@ const AuthenticatedApp = () => {
 
   // Keep the initial brand moment brief, then show a dashboard skeleton while auth resolves.
   if (isLoadingPublicSettings || isLoadingAuth) {
+    if (slowWorkspaceStart) {
+      return <main className="grid min-h-screen place-items-center bg-slate-50 p-5">
+        <section className="w-full max-w-sm rounded-2xl border bg-white p-6 shadow-sm">
+          <h1 className="text-lg font-semibold text-slate-900">Checking your session</h1>
+          <p role="status" className="mt-2 text-sm text-slate-600">This is taking longer than usual. Your page will open automatically once connected.</p>
+          <button type="button" className="mt-5 min-h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground" onClick={() => window.location.reload()}>Reload this page</button>
+        </section>
+      </main>;
+    }
     return <PlivexLoadingScreen />;
   }
 
