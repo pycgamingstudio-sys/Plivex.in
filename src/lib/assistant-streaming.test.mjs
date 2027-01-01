@@ -151,3 +151,29 @@ test("retries a transient SSE error event carrying a server failure status", asy
 test("ignores SSE keepalive comments without treating them as message data", () => {
   assert.deepEqual(parseAssistantSseBlock(": keepalive"), { event: "message", data: "" });
 });
+
+for (const ending of ["", 'event: error\ndata: {"error":"interrupted","_httpStatus":503}\n\n', 'event: complete\ndata: {"error":"interrupted","_httpStatus":502}\n\n']) {
+  test("visible partial prevents a second request after "+(ending.split("\n")[0]||"EOF"),async()=>{
+    let calls=0;
+    const delta='event: delta\ndata: '+JSON.stringify({text:'{"reply":"First answer'})+'\n\n';
+    await assert.rejects(streamAssistantChat({
+      url:"https://example.test",onPartial:()=>{},
+      fetchImpl:async()=>{calls++;return new Response(delta+ending);}
+    }),e=>e.partialReply==="First answer");
+    assert.equal(calls,1);
+  });
+}
+test("a completed answer survives a broken connection after the terminal event",async()=>{
+  let calls=0;
+  const result=await streamAssistantChat({url:"https://example.test",fetchImpl:async()=>{
+    calls++;
+    let first=true;
+    return new Response(new ReadableStream({pull(c){
+      if(!first)return c.error(new TypeError("late disconnect"));
+      first=false;
+      c.enqueue(new TextEncoder().encode('event: complete\ndata: {"reply":"Done"}\n\n'));
+    }}));
+  }});
+  assert.equal(result.reply,"Done");
+  assert.equal(calls,1);
+});

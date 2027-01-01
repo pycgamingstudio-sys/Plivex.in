@@ -330,8 +330,9 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
               return { user: !error && data?.user?.workspace_id ? data.user : null, unavailable: Boolean(error && status !== 403), timedOut: false };
             })
             .catch(() => ({ user: null, unavailable: true, timedOut: false }));
+          // Allow cold starts without changing the fail-closed membership check.
           const timeout = new Promise<{ user: null; unavailable: true; timedOut: true }>((resolve) => {
-            timeoutId = setTimeout(() => resolve({ user: null, unavailable: true, timedOut: true }), 2500);
+            timeoutId = setTimeout(() => resolve({ user: null, unavailable: true, timedOut: true }), 7500);
           });
           return await Promise.race([invocation, timeout]);
         } finally {

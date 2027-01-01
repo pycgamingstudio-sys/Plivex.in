@@ -100,12 +100,16 @@ export async function streamAssistantChat({ url, anonKey, accessToken, body, sig
       buffer += decoder.decode(value, { stream: true });
       const blocks = buffer.split(/\r?\n\r?\n/);
       buffer = blocks.pop() || "";
-      for (const block of blocks) consume(block);
+      for (const block of blocks) {
+        consume(block);
+        if (result) break;
+      }
+      if (result) break;
     }
     buffer += decoder.decode();
-    if (buffer.trim()) consume(buffer);
+    if (!result && buffer.trim()) consume(buffer);
   } catch (error) {
-    if (!signal?.aborted && retryCount < 1 && ([500, 502, 503, 504].includes(Number(error?.httpStatus)) || error instanceof TypeError || error?.name === "NetworkError")) {
+    if (!lastVisiblePartial && !signal?.aborted && retryCount < 1 && ([500, 502, 503, 504].includes(Number(error?.httpStatus)) || error instanceof TypeError || error?.name === "NetworkError")) {
       return streamAssistantChat({ url, anonKey, accessToken, body, signal, onPartial, fetchImpl, retryCount: retryCount + 1 });
     }
     if (error && typeof error === "object") error.partialReply = lastVisiblePartial;
@@ -113,14 +117,14 @@ export async function streamAssistantChat({ url, anonKey, accessToken, body, sig
   } finally {
     try { reader.releaseLock(); } catch { /* stream already released */ }
   }
-  if (!result && !signal?.aborted && retryCount < 1) return streamAssistantChat({ url, anonKey, accessToken, body, signal, onPartial, fetchImpl, retryCount: retryCount + 1 });
+  if (!result && !lastVisiblePartial && !signal?.aborted && retryCount < 1) return streamAssistantChat({ url, anonKey, accessToken, body, signal, onPartial, fetchImpl, retryCount: retryCount + 1 });
   if (!result) {
     const error = new Error("Assistant stream ended before a final response was received.");
     error.partialReply = lastVisiblePartial;
     throw error;
   }
   if (result.error) {
-    if (!signal?.aborted && retryCount < 1 && [502, 503, 504].includes(Number(result._httpStatus))) {
+    if (!lastVisiblePartial && !signal?.aborted && retryCount < 1 && [502, 503, 504].includes(Number(result._httpStatus))) {
       return streamAssistantChat({ url, anonKey, accessToken, body, signal, onPartial, fetchImpl, retryCount: retryCount + 1 });
     }
     const error = new Error(String(result.error));
