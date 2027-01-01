@@ -417,11 +417,13 @@ export default function WorkspaceStage3Center({ section }) {
 
 
 export function LeadApprovalQueue({ workspaceId, role, userId }) {
-  const [rows, setRows] = useState([]);
+  const [rows, setRows] = useState(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const load = async (taskId, decision) => {
+    if (busy || !workspaceId) return;
     setBusy(true);
+    setRows(null);
     setMessage("");
     try {
       if (taskId) {
@@ -433,9 +435,10 @@ export function LeadApprovalQueue({ workspaceId, role, userId }) {
       }
       const { data, error } = await supabase.rpc("main_workspace_list_automation_lead_proposals", { p_workspace_id: workspaceId });
       if (error || !data?.ok) throw new Error(error?.message || data?.reason);
+      if (!Array.isArray(data.proposals)) throw new Error("Unable to load the review queue. Please try again.");
       setRows(data.proposals);
     } catch (error) {
-      setMessage(error.message.replaceAll("_", " "));
+      setMessage(error?.message?.replaceAll("_", " ") || "Unable to update the review queue. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -444,7 +447,9 @@ export function LeadApprovalQueue({ workspaceId, role, userId }) {
     <h2 className="font-semibold">Lead qualification approvals</h2>
     <button className={secondary} disabled={busy || !workspaceId} onClick={() => load()}>Load review queue</button>
     {message && <p role="status" className="text-xs">{message}</p>}
-    {rows.map(proposal => <div key={proposal.task_id} className="flex flex-wrap items-center gap-2 border-t py-2 text-xs">
+    {busy && <p role="status" className="text-sm text-slate-600">Updating review queue…</p>}
+    {!busy && rows?.length === 0 && <p role="status" className="text-sm text-slate-600">No lead proposals to review.</p>}
+    {rows?.map(proposal => <div key={proposal.task_id} className="flex flex-wrap items-center gap-2 border-t py-2 text-xs">
       <strong>{proposal.lead_name || "Removed lead"}</strong><span>{proposal.status}</span>
       {proposal.status === "pending" && role === "admin" && proposal.requested_by !== userId &&
         <><button className={secondary} disabled={busy} onClick={() => load(proposal.task_id, "approve")}>Approve qualification</button>

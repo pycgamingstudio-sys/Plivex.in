@@ -44,7 +44,7 @@ export default function SupplierOrders() {
       <button type="button" className="rounded-xl border px-3 text-sm font-semibold text-[#123BB0]" onClick={() => logout()}>Sign out</button>
       {!result && <p role="status">Loading your purchase orders…</p>}
       {result?.error && <p role="alert">Could not load purchase orders. <button type="button" className="underline" onClick={() => setRetry(value => value + 1)}>Retry</button></p>}
-      {result?.data?.length === 0 && <p>No orders are shared with this approved supplier account.</p>}
+      {result?.data?.length === 0 && <p role="status">No purchase orders are shared with this account. Check that you signed in with the email address your buyer invited.</p>}
       {result?.data?.map(order => <article key={order.id} className="space-y-1 rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm">
         <h2 className="font-semibold">{order.workspace_name}</h2>
         <p>{order.supplier_reference || order.id} · {order.supplier_name}</p>
