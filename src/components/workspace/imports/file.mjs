@@ -47,3 +47,19 @@ export function suggestMapping(headers, fields) {
     return fields.includes(field)?[[i,field]]:[];
   }));
 }
+
+export function prepareImportRows(rows, mapping, width) {
+  const columns = Object.entries(mapping).filter(([, key]) => key);
+  const fields = columns.map(([, key]) => key);
+  if (!fields.includes("name") || new Set(fields).size !== fields.length) {
+    throw new Error("Map Name and use each field only once.");
+  }
+  return rows.map((row, index) => {
+    if (row.slice(width).some(cell => String(cell ?? "").trim())) {
+      throw new Error(`Data row ${index + 1} has more values than the header. Check the columns or quote text containing commas.`);
+    }
+    const record = Object.fromEntries(columns.map(([i, key]) => [key, String(row[i] ?? "").trim()]).filter(([, value]) => value));
+    if (!record.name) throw new Error(`Data row ${index + 1} is missing a name. Fill in the Name column and upload the file again.`);
+    return record;
+  });
+}
