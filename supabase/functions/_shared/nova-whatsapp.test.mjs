@@ -99,3 +99,10 @@ test("media review downgrades pending payments, invalid dates, and unsafe refere
   assert.equal(bill.direction, null);
   assert.equal(bill.reference, "B-1/25");
 });
+
+test("a stop beyond the WhatsApp text limit cannot be cut off or replayed as a link",()=>{
+  const body="send invoice".padEnd(1200,".");
+  assert.equal(readWhatsAppTextEnvelope({type:"text",text:{body}}).text,body);
+  const msg=readWhatsAppTextEnvelope({type:"text",text:{body:body+" mat bhejna"}});
+  assert.deepEqual(msg,{text:"",linkAttempt:false,code:null,untrusted:true,tooLong:true});
+});

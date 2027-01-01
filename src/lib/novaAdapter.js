@@ -116,26 +116,40 @@ export function createNovaAdapter({ workspaceId, userId, countryCode }) {
   async function listMemory() {
     requireScope();
     const { data, error } = await supabase.from("nova_memories")
-      .select("id,content,scope,project_id,memory_type,updated_at")
+      .select("id,content,scope,project_id,memory_type,updated_at,created_by")
       .eq("workspace_id", workspaceId).order("updated_at", { ascending: false }).limit(200);
     if (error) throw asError(error, "Could not load Nova memory.");
-    return (data || []).map((item) => ({ id: item.id, text: item.content, scope: item.scope, projectId: item.project_id || undefined }));
+    return (data || []).map((item) => ({ id: item.id, text: item.content, revision:item.updated_at, editable:item.created_by===userId, scope: item.scope, projectId: item.project_id || undefined }));
   }
 
   async function saveMemory(memory) {
     requireScope();
-    const { error } = await supabase.from("nova_memories").upsert({
+    const content=String(memory.text || "").trim();
+    if(!content || Array.from(content).length>4000)throw new Error("Enter 1 to 4,000 characters.");
+    if(memory.revision){
+      const {data,error}=await supabase.from("nova_memories")
+        .update({content,updated_at:nowIso()}).eq("workspace_id",workspaceId)
+        .eq("id",memory.id).eq("created_by",userId).eq("updated_at",memory.revision)
+        .select("id").maybeSingle();
+      if(error)throw asError(error,"Could not update memory.");
+      if(!data)throw new Error("This memory changed or access expired. Refresh and check the latest version.");
+      return;
+    }
+    const { error } = await supabase.from("nova_memories").insert({
       id: memory.id, workspace_id: workspaceId, created_by: userId,
       scope: memory.scope || "personal", project_id: memory.projectId || null,
       memory_type: memory.type || "business_context", content: String(memory.text || "").trim(),
       updated_at: nowIso(),
-    }, { onConflict: "id" });
+    });
     if (error) throw asError(error, "Could not save Nova memory.");
   }
 
-  async function deleteMemory(id) {
+  async function deleteMemory(id,revision) {
     requireScope();
-    const { error } = await supabase.from("nova_memories").delete().eq("id", id).eq("workspace_id", workspaceId);
+    let operation=supabase.from("nova_memories").delete().eq("id",id).eq("workspace_id",workspaceId);
+    if(revision)operation=operation.eq("updated_at",revision);
+    const {data,error}=await operation.select("id").maybeSingle();
+    if(!error&&!data)throw new Error("Memory changed or access expired. Refresh and check again.");
     if (error) throw asError(error, "Could not delete this memory.");
   }
 
@@ -215,6 +229,8 @@ export function createNovaAdapter({ workspaceId, userId, countryCode }) {
 
   async function ask(messages, files = [], signal, onPartial, projectId = null) {
     requireScope();
+    if (String(messages.at(-1)?.text ?? "").length > 1200)
+      throw new Error("Please shorten this message to 1,200 characters. Nothing was sent.");
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
     if (sessionError) throw sessionError;
     const accessToken = sessionData?.session?.access_token;

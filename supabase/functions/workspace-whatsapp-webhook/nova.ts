@@ -1,3 +1,7 @@
+import {documentWarning} from "../_shared/nova-document-check.mjs";
+import {reportSession} from "../_shared/nova-report-session.mjs";
+import { scenarioReply } from "../_shared/nova-scenarios.mjs";
+import { pauseReply, isQuestion } from "../_shared/nova-understanding.mjs";
 import { resolveRead, followupLanguage, growthNext, briefNext } from "../_shared/nova-followup.mjs";
 import { growthReview } from "../_shared/nova-owner-review.mjs";
 import { renderBrief } from "../_shared/nova-brief.mjs";
@@ -46,7 +50,7 @@ export async function handleNovaMessage(admin: any, entryId: string, value: any,
   if (pending) return await deliver(pending);
   if (Date.now() / 1000 - sentAt > maxMessageAge) return;
 
-  const { text, code, linkAttempt, untrusted } = readWhatsAppTextEnvelope(message);
+  const { text, code, linkAttempt, untrusted, tooLong } = readWhatsAppTextEnvelope(message);
   const media = ["image", "document"].includes(message.type);
   const { data, error } = await admin.rpc("main_workspace_wa_receive", {
     sender, event_key: eventKey, operation: linkAttempt ? "link" : "message", is_media: media,
@@ -81,13 +85,20 @@ export async function handleNovaMessage(admin: any, entryId: string, value: any,
   if (!trustedActor) return;
   const hinglish = /\b(mere|mera|karo|karna|chahiye|banao|haan|badlo|bhejo|dikhao|ji)\b/i.test(text);
   const review = hinglish ? "Isko review ya approve karne ke liye Plivex app kholein." : openApp;
+  if (tooLong) return await send("Please resend one request within 1,200 characters. No new action taken.");
   if (untrusted) return await send(review);
+  if (media) {
+    const captionPause = pauseReply(message[message.type]?.caption);
+    if (captionPause) return await send(captionPause);
+  }
   if (media) {
     try {
       if (!(await tool("reserve_media"))?.ok) return send("Media limit reached. Please open Plivex.");
-      const { fields, digest } = await readWhatsAppMedia(message[message.type], graph, accessToken, phoneId);
+      const { fields, digest, arithmetic } = await readWhatsAppMedia(message[message.type], graph, accessToken, phoneId);
       if (fields.kind === "unknown" || fields.confidence === "low") return send(
         hinglish ? "Confidence kam hai. Details Plivex app mein manually check karein." : "Low confidence. Please open Plivex and check the details yourself.");
+      const warning=documentWarning(arithmetic,fields.currency);
+      if(warning)return await send(warning);
       const similar = fields.amount && fields.date && fields.party ? JSON.stringify([fields.kind, fields.amount, fields.currency, fields.date, fields.party.toLowerCase()]) : null;
       const draft = await business("document", {
         ...fields,
@@ -101,6 +112,7 @@ export async function handleNovaMessage(admin: any, entryId: string, value: any,
       if (!draft?.ok) return send(review);
       return send([
         fields.suggested_category || "Document",
+        fields.kind==="supplier_bill" ? (arithmetic.status==="match"?"Line totals match":"Line totals not verified") : "",
         fields.currency && fields.amount ? `${fields.currency} ${fields.amount}` : "",
         [fields.date, fields.time].filter(Boolean).join(" "),
         fields.direction || "",
@@ -139,6 +151,8 @@ export async function handleNovaMessage(admin: any, entryId: string, value: any,
     const result = await tool(selection[1] === "save" ? "task_confirm" : "draft_cancel", { id: selection[2] });
     return await send(result?.ok ? (selection[1] === "save" ? "Task save ho gaya." : "Draft cancel ho gaya.") : review);
   }
+  const pause = pauseReply(text) ?? scenarioReply(text);
+  if (pause) return await send(pause);
   if (/^badlo\b/i.test(text)) {
     const context = await editDraft("context");
     if (!context?.ok) return await send("Draft ke Badlo button ko tap karke edit shuru karein.");
@@ -148,6 +162,9 @@ export async function handleNovaMessage(admin: any, entryId: string, value: any,
     if (!draft?.ok) return await send("Yeh value save nahi hui. " + whatsappEditPrompt(context.action));
     return await send(whatsappDraftPreview(context.action, draft.fields || details, true), draftButtons(draft.id, context.action));
   }
+  const linkedReport = await reportSession(text,
+    {channel:"whatsapp",link:data.link,event:data.event,role:trustedActor.role},admin,admin);
+  if (linkedReport) return await send(linkedReport.reply,undefined,linkedReport.role ? "nova.overview" : undefined,linkedReport.role);
   const topic = async (kind: string | null) => {
     try {
       const result = await admin.rpc("main_workspace_wa_topic", { link_key:data.link, event_key:data.event, topic:kind });
@@ -192,6 +209,10 @@ export async function handleNovaMessage(admin: any, entryId: string, value: any,
     return await send(review);
   }
   const approvalDraft = parseWhatsAppApprovalDraft(text);
+  if (approvalDraft && isQuestion(text)) return await send(
+    /[\u0900-\u097f]|\b(?:kya|niyam|kitna|batao|hai)\b/i.test(text)
+      ? "Kis payment ya record ki baat hai? Reference aur sawaal likhein. Koi approval draft nahi bana."
+      : "Which record are you asking about? Include its reference and what you want to check. No approval draft was created.");
   if (approvalDraft) {
     const result = await tool("approval_preview", approvalDraft);
     return await send(result?.ok ? (hinglish
@@ -212,7 +233,7 @@ export async function handleNovaMessage(admin: any, entryId: string, value: any,
     return await send(whatsappDraftPreview(structured.action, draft.fields || structured.details, hinglish), draftButtons(draft.id, structured.action));
   }
   if (/\b(invoice|quotation|expense|lead|receipt|note|crm)\b|\b[0-9]{2,6}\s*(?:pcs|pieces)\b/i.test(text)) {
-    await tool("business_preview", { category: /lead|crm|pcs|pieces/i.test(text) ? "Lead" : "Business request", note: "Review this WhatsApp request in the app. No action was executed." });
+    if (!isQuestion(text)) await tool("business_preview", { category: /lead|crm|pcs|pieces/i.test(text) ? "Lead" : "Business request", note: "Review this WhatsApp request in the app. No action was executed." });
     return await send(review);
   }
   const turn = await runWhatsAppNovaTurn(admin, trustedActor, data.link, data.event, text);

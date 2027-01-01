@@ -36,3 +36,19 @@ export function mergeAssistantVoiceTranscript(baseDraft, results) {
   const transcript = Array.from(results || [], (result) => String(result?.[0]?.transcript ?? "").trim()).filter(Boolean).join(" ");
   return [base, transcript].filter(Boolean).join(" ");
 }
+
+// Preserve each recognition segment. Only offer alternatives the browser actually heard.
+export function voiceChoices(results) {
+  const parts = Array.from(results || [], result =>
+    Array.from(result || [], item => String(item?.transcript ?? "").trim()).slice(0,3));
+  if (!parts.length || parts.some(part => !part[0])) return [];
+  const first = parts.map(part => part[0]);
+  const choices = new Set([first.join(" ")]);
+  for (const [index, part] of parts.entries()) {
+    for (const alternative of part.slice(1)) {
+      if (alternative) choices.add(first.map((word,i) => i === index ? alternative : word).join(" "));
+      if (choices.size === 3) return [...choices];
+    }
+  }
+  return [...choices];
+}

@@ -41,3 +41,10 @@ test("detects common Roman Hindi/Hinglish even when browser preference is Englis
 test("does not misclassify ordinary English as Roman Hindi", () => {
   assert.equal(getAssistantSpeechLanguage("Please show my invoice", "en-US"), "en-IN");
 });
+
+test("voice review preserves names, amounts and later segments", async () => {
+  const {voiceChoices} = await import("./assistant-speech.mjs");
+  const parts = [["Hi Yash","niyam","niyam"],["15000","50000"]].map(row=>row.map(transcript=>({transcript})));
+  assert.deepEqual(voiceChoices(parts),["Hi Yash 15000","niyam 15000","Hi Yash 50000"]);
+  assert.deepEqual(voiceChoices([[]]),[]);
+});

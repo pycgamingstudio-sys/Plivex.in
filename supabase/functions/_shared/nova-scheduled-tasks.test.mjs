@@ -82,3 +82,16 @@ test("overdue reports exclude normalized written-off status variants", () => {
   assert.match(report.text, /still due/);
   assert.doesNotMatch(report.text, /written-off|written off/);
 });
+
+test("open statuses survive paid substring and overview excludes void records",()=>{
+  const invoices=["unpaid","partially_paid","paid","void","canceled","written off","draft"].map(status=>({status,total:100,currency:"INR"}));
+  for(const build of [buildNovaScheduledReport,buildRunnerReport]){
+    assert.match(build("pending_invoices",{invoices}).text,/Pending invoices: 2/);
+    const overview=build("overview",{invoices,expenses:[{status:"cancelled"}],stock:[{quantity:2,low_stock:null},{quantity:0,low_stock:0}]}).text;
+    assert.match(overview,/invoices: 3/);
+    assert.match(overview,/window: 2/);
+    assert.match(overview,/Expenses: 0/);
+    assert.match(overview,/Low-stock items: 1/);
+    assert.match(build("sales",{invoices:[{total:100}]}).text,/omitted/);
+  }
+});

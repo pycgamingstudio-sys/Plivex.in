@@ -1,5 +1,6 @@
+import {OwnerTools} from "./OwnerTools";
 import type {ReactNode} from 'react';
-import {ArrowUpRight,FilePlus2,PackagePlus,ReceiptText} from 'lucide-react';
+import {CalendarDays,ListChecks,MessagesSquare,ArrowUpRight,FilePlus2,PackagePlus,ReceiptText} from 'lucide-react';
 import type {Block,NovaAdapter} from './types';
 import {Blocks} from './blocks';
 
@@ -7,6 +8,9 @@ const QUICK=[
   {label:'Create invoice',detail:'Bill a customer',prompt:'Naya invoice banana hai',Icon:FilePlus2},
   {label:'Record expense',detail:'Track money going out',prompt:'Ek expense add karna hai',Icon:ReceiptText},
   {label:'Receive stock',detail:'Update inventory',prompt:'Stock receive karna hai',Icon:PackagePlus},
+  {label:'Morning owner brief',detail:'Collections, sales and stock',prompt:'Morning owner brief',Icon:ListChecks},
+  {label:'Invoice due calendar',detail:'Next 7, 30 and 90 days',prompt:'Invoice due calendar',Icon:CalendarDays},
+  {label:'Resume from WhatsApp',detail:'Last supported report · 15 min',prompt:'Resume WhatsApp report',Icon:MessagesSquare},
 ];
 type P={overview:Block[]|null;err:string;onRetry:()=>void;userName?:string;chip?:string;adapter:NovaAdapter;onAsk:(p:string)=>void;onResult:(b:Block)=>void;onOpen:(a:Extract<Block,{type:'artifact'}>)=>void;onConfirmed?:(id:string)=>void;extra?:ReactNode};
 
@@ -45,6 +49,15 @@ export default function NovaHome({overview,err,onRetry,userName,chip,adapter,onA
             : <div className="nv-card nvh-empty"><b>Your workspace is ready for its first numbers.</b><p>Create your first invoice and Nova will start tracking sales, collections and business activity here.</p><button className="nv-btn" onClick={()=>onAsk('Help me create my first invoice')}>Create first invoice <ArrowUpRight size={16}/></button></div>}
     </section>
 
+    <section className="nvh-section" aria-label="Owner review">
+      <div className="nvh-section-head"><div><span className="nvh-eyebrow">OWNER REVIEW</span><h2>What needs attention today?</h2></div></div>
+      <p className="nv-muted">Check billing, collections, stock, open deals, tasks, tickets, renewals, imports and automation in one report.</p>
+      <div className="nv-row" style={{flexWrap:"wrap",marginTop:10}}>
+        <button className="nv-btn" onClick={()=>onAsk("Run owner review")}>Run owner review</button>
+        <button className="nv-link" onClick={()=>onAsk("Pura business check karo")}>Hindi / Hinglish</button>
+      </div>
+    </section>
+    <OwnerTools adapter={adapter} onAsk={onAsk}/>
     {extra}
 
     <section className="nvh-section nvh-actions-section" aria-labelledby="nvh-actions-title">

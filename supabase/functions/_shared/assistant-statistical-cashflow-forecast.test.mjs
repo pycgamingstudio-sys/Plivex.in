@@ -41,3 +41,18 @@ test("rejects invalid dates and malformed currencies", () => {
   const rows = history().map((row) => ({ ...row, currency: "INR;USD" }));
   assert.equal(buildNovaStatisticalCashflowForecast({ movements: rows, asOfDate: "2026-07-15" }).status, "insufficient_history");
 });
+
+import {cashHorizon,cashSensitivity} from "./assistant-statistical-cashflow-forecast.mjs";
+test("no projection from stale, duplicate or inconsistent statement months",()=>{
+  const data=history();
+  for(const [date,rows] of [["2026-08-01",data],["2026-07-01",[...data,data[0]]],["2026-07-01",data.map(r=>({...r,unmatched_count:21}))]]){
+    assert.equal(buildNovaStatisticalCashflowForecast({movements:rows,asOfDate:date}).forecasts[0].forecast,undefined);
+  }
+});
+test("long-term sensitivity uses separate currencies, periods and no invented opening balance",()=>{
+  const snapshot={ok:true,as_of_date:"2026-07-01",actual_cash_movements:[...history(),...history("USD")]};
+  assert.match(cashSensitivity(snapshot,cashHorizon("cash flow forecast for the next 6 months")),/INR · 6,000.00 \/ 7,500.00 \/ 9,000.00/);
+  assert.match(cashSensitivity(snapshot,cashHorizon("agle 12 mahine ka cash flow batao")),/USD · 12,000.00 \/ 15,000.00 \/ 18,000.00/);
+  assert.doesNotMatch(cashSensitivity({...snapshot,ok:false},cashHorizon("12-month cashflow forecast")),/15,000/);
+  assert.equal(cashHorizon("12-month cashflow forecast and pay Ravi"),null);
+});

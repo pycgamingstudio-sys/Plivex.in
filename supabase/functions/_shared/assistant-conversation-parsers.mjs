@@ -1,3 +1,4 @@
+import { normalizeBusinessDigits, parseBusinessAmount, needsAmountClarification } from "./assistant-intent-planner.mjs";
 export const text = (value, max = 200) => String(value ?? "").trim().slice(0, max);
 export const allowedCategories = ["Rent", "Raw Materials", "Utilities", "Salary", "Logistics", "Software", "Marketing", "Other"];
 
@@ -135,40 +136,45 @@ export function parseInvoiceConversation(incoming, businessProfile = null) {
 }
 
 
-export function parseExpenseConversation(incoming) {
+export function parseExpenseConversation(incoming, currencyCode = "INR") {
   const history = incoming.slice(-16);
   const userTurns = taskScopedUserTurns(history, /(?:\b(?:add|create|save|record)\b[\s\S]{0,60}\b(?:expense|expenses)\b|\b(?:expense|expenses)\b[\s\S]{0,60}\b(?:add|create|save|record)\b|(?:kharcha|kharch|खर्च)[\s\S]{0,50}(?:jod|add|bana|record|save|जोड़|बनाओ|दर्ज)|(?:jod|add|bana|record|save|जोड़|बनाओ|दर्ज)[\s\S]{0,50}(?:kharcha|kharch|खर्च))/i);
-  const combined = userTurns.join("\n");
+  const ambiguous = userTurns.some(needsAmountClarification);
+  const combined = normalizeBusinessDigits(userTurns.join("\n"));
   if (!/(?:expense|kharcha|kharch|खर्च)/i.test(combined) ||
       !/(?:add|create|save|record|jod(?:o|na)?|bnao|banao|बनाओ|जोड़ो)/i.test(combined)) return null;
-  const parseMoney = (raw, scale = "") => {
-    const base = Number(String(raw || "").replace(/,/g, ""));
-    if (!Number.isFinite(base)) return NaN;
-    return base * (/^(?:k|thousand)$/i.test(scale) ? 1000 : /^(?:lakh|lac)$/i.test(scale) ? 100000 : 1);
-  };
-  const amountMatch = combined.match(/(?:amount|price|total|cost|value|rakam|रकम|कीमत|दाम)\s*(?:hai|is|[:=])?\s*(?:₹|rs\.?\s*)?([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(k|thousand|lakh|lac)?/i)
-    || combined.match(/(?:₹|rs\.?\s*)([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(k|thousand|lakh|lac)?/i)
-    || combined.match(/(?:expense|kharcha|kharch|खर्च)[^0-9₹]{0,50}(?:₹|rs\.?\s*)?([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(k|thousand|lakh|lac)?/i);
+  if (ambiguous) return {pending:true, amountConflict:true, missingFields:["amount"]};
+  const currency = String(currencyCode || "").trim().toUpperCase();
+  const explicit = [...combined.matchAll(/(?:\b(INR|USD|CAD|GBP|AUD|SGD|AED|EUR)\b|([₹£€]))/gi)]
+    .map(m=>m[1]?.toUpperCase() || (m[2]==="₹"?"INR":m[2]==="£"?"GBP":"EUR"));
+  if (!/^[A-Z]{3}$/.test(currency) || explicit.some(code=>code!==currency) ||
+      (combined.includes("$") && !["USD","CAD","AUD","SGD"].includes(currency))) {
+    return {pending:true, currencyConflict:true, missingFields:["currency"]};
+  }
+  const parseMoney = (raw, scale = "") => parseBusinessAmount(String(raw).replace(/,$/,"") + scale) ?? NaN;
+  const amountMatch = combined.match(/(?:amount|price|total|cost|value|rakam|रकम|कीमत|दाम)\s*(?:hai|is|[:=])?\s*(?:₹|rs\.?\s*)?([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*((?:k|thousand|hazaar|hazar|lakh|lac|cr|crore|हजार|हज़ार|लाख|करोड़|करोड)(?![\p{L}\p{M}\p{N}_]))?/iu)
+    || combined.match(/(?:₹|rs\.?\s*)([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*((?:k|thousand|hazaar|hazar|lakh|lac|cr|crore|हजार|हज़ार|लाख|करोड़|करोड)(?![\p{L}\p{M}\p{N}_]))?/iu)
+    || combined.match(/(?:expense|kharcha|kharch|खर्च)[^0-9₹]{0,50}(?:₹|rs\.?\s*)?([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*((?:k|thousand|hazaar|hazar|lakh|lac|cr|crore|हजार|हज़ार|लाख|करोड़|करोड)(?![\p{L}\p{M}\p{N}_]))?/iu);
   let amount = amountMatch ? parseMoney(amountMatch[1], amountMatch[2] || "") : NaN;
-  const latest = userTurns[userTurns.length - 1] || "";
-  const latestNumber = latest.match(/^\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(k|thousand|lakh|lac)?\s*$/i);
+  const latest = normalizeBusinessDigits(userTurns[userTurns.length - 1] || "");
+  const latestNumber = latest.match(/^\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*((?:k|thousand|hazaar|hazar|lakh|lac|cr|crore|हजार|हज़ार|लाख|करोड़|करोड)(?![\p{L}\p{M}\p{N}_]))?\s*$/iu);
   const lastAssistant = [...history].reverse().find((item) => item?.role === "assistant")?.content || "";
   if (!(amount > 0) && latestNumber && /(?:amount|price|total|kitna|kitne|how much|रकम)/i.test(String(lastAssistant))) {
     amount = parseMoney(latestNumber[1], latestNumber[2] || "");
   }
-  const namedVendor = combined.match(/(?:vendor|payee|supplier|name|naam|नाम)\s*(?:hai|is|[:=])?\s*([A-Za-z][A-Za-z .'-]{0,80}?)(?=\s+(?:amount|price|total|cost|value|description|purpose|reason|note|category|date|payment|method)\b|[,;\n]|$)/i);
-  const leadingVendor = combined.match(/(?:^|\n)\s*([A-Za-z][A-Za-z .'-]{1,50}?)\s+(?=(?:amount|price|total|description|purpose)\b)/i);
+  const namedVendor = combined.match(/(?:vendor|payee|supplier|name|naam|नाम)\s*(?:hai|is|[:=])?\s*([A-Za-z][A-Za-z .'-]{0,80}?)(?=\s+(?:amount|price|total|cost|value|description|purpose|reason|note|category|date|payment|method)\b|[,;\n]|$)/iu);
+  const leadingVendor = combined.match(/(?:^|\n)\s*([A-Za-z][A-Za-z .'-]{1,50}?)\s+(?=(?:amount|price|total|description|purpose)\b)/iu);
   const vendor = text(namedVendor?.[1] || leadingVendor?.[1], 120).replace(/[.,;:]+$/, "").trim();
-  const descriptionMatch = combined.match(/(?:description|purpose|reason|note)\s*(?:hai|is|[:=])?\s*([A-Za-z][A-Za-z0-9 /&().'-]{0,120}?)(?=\s+(?:amount|price|total|cost|value|vendor|payee|supplier|name|naam|category|date|payment|method)\b|[,;\n]|$)/i);
+  const descriptionMatch = combined.match(/(?:description|purpose|reason|note)\s*(?:hai|is|[:=])?\s*([A-Za-z][A-Za-z0-9 /&().'-]{0,120}?)(?=\s+(?:amount|price|total|cost|value|vendor|payee|supplier|name|naam|category|date|payment|method)\b|[,;\n]|$)/iu);
   const notes = text(descriptionMatch?.[1], 500).replace(/[.,;:]+$/, "").trim();
   // Newest-turn corrections override older draft values.
   const correctionText = latest;
-  const correctionMoney = correctionText.match(/(?:amount|total|rakam|रकम)\s*(?:is|hai|[:=])?\s*(?:₹|rs\.?\s*)?([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(k|thousand|lakh|lac)?|(?:nahi|nahin|not|instead|actually|correction|galat|सही|नहीं)[^\d₹]{0,35}(?:₹|rs\.?\s*)?([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(k|thousand|lakh|lac)?/i);
+  const correctionMoney = correctionText.match(/(?:amount|total|rakam|रकम)\s*(?:is|hai|[:=])?\s*(?:₹|rs\.?\s*)?([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*((?:k|thousand|hazaar|hazar|lakh|lac|cr|crore|हजार|हज़ार|लाख|करोड़|करोड)(?![\p{L}\p{M}\p{N}_]))?|(?:nahi|nahin|not|instead|actually|correction|galat|सही|नहीं)[^\d₹]{0,35}(?:₹|rs\.?\s*)?([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*((?:k|thousand|hazaar|hazar|lakh|lac|cr|crore|हजार|हज़ार|लाख|करोड़|करोड)(?![\p{L}\p{M}\p{N}_]))?/iu);
   if (correctionMoney) {
     const correctedValue = correctionMoney[1] || correctionMoney[3];
     const correctedScale = correctionMoney[2] || correctionMoney[4] || "";
     const parsedCorrection = parseMoney(correctedValue, correctedScale);
-    if (parsedCorrection > 0) amount = parsedCorrection;
+    amount = parsedCorrection;
   }
   const correctionVendor = correctionText.match(/(?:vendor|payee|supplier|name|naam)\s*(?:is|hai|[:=])?\s*([A-Za-z][A-Za-z .'-]{0,70}?)(?=\s+(?:amount|price|total|cost|value|description|purpose|reason|note|category|date|payment|method)\b|[,;\n]|$)/i);
   const correctionNotes = correctionText.match(/(?:description|purpose|reason|note)\s*(?:is|hai|[:=])?\s*([A-Za-z][A-Za-z0-9 /&().'-]{0,100})/i);
@@ -188,5 +194,5 @@ export function parseExpenseConversation(incoming) {
     : allowedCategories.find((value) => value.toLowerCase() === categoryText) || "Other";
   if (!(amount > 0)) return { pending: true, missingFields: ["amount"] };
   const action = { type: "create_expense", payload: { vendor: effectiveVendor, amount, category, notes: effectiveNotes } };
-  return { pending: false, action, reply: "Expense draft ready: " + (effectiveVendor ? effectiveVendor + " · " : "") + "₹" + amount.toLocaleString("en-IN") + " · " + category + (effectiveNotes ? " · " + effectiveNotes : "") + ". Review and confirm to save." };
+  return { pending: false, action, reply: "Expense draft ready: " + (effectiveVendor ? effectiveVendor + " · " : "") + (currency === "INR" ? "₹" : currency + " ") + amount.toLocaleString(currency === "INR" ? "en-IN" : "en-GB") + " · " + category + (effectiveNotes ? " · " + effectiveNotes : "") + ". Review and confirm to save." };
 }

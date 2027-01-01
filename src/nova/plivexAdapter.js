@@ -10,6 +10,7 @@ export function createPlivexNovaUiAdapter({ workspaceId, userId, countryCode }) 
 
   return {
     isDemo: false,
+    countryCode,
     tasks: () => loadTasks({ workspaceId }),
     search: (query) => searchAll({ workspaceId, query }),
     activity: () => loadActivity({ workspaceId }),
@@ -45,10 +46,13 @@ export function createPlivexNovaUiAdapter({ workspaceId, userId, countryCode }) 
         next_run_at: task.next_run_at || null,
         approval_required: task.approval_required,
         last_status: task.last_status,
+        last_run_at: task.last_run_at,
+        project_id: task.project_id,
+        history: (task.runs || []).map(run=>({at:run.created_at,status:run.status})),
       }));
     },
     async saveSchedule(schedule) {
-      if (!classifyNovaScheduledPrompt(schedule.prompt)) {
+      if (schedule.enabled && !classifyNovaScheduledPrompt(schedule.prompt)) {
         throw new Error("Scheduled tasks are limited to read-only business reports. Write actions always require your approval.");
       }
       const schedule_kind = schedule.schedule_kind || (schedule.when.includes("Monday") ? "weekly"
@@ -63,7 +67,9 @@ export function createPlivexNovaUiAdapter({ workspaceId, userId, countryCode }) 
         metadata,
         next_run_at: schedule.enabled ? nextNovaRunAt({ schedule_kind, timezone, metadata }) : null,
         enabled: schedule.enabled,
-        approval_required: false,
+        approval_required: schedule.approval_required ?? false,
+        project_id: schedule.project_id,
+        last_run_at: schedule.last_run_at,
         last_status: schedule.enabled ? "scheduled" : "paused",
       });
     },

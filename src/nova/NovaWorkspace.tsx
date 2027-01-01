@@ -1,3 +1,4 @@
+import {voiceChoices} from "@/lib/assistant-speech.mjs";
 import PlanLogo from "@/components/PlanLogo";
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Copy,Volume2,RefreshCw,MoreHorizontal,Pencil,Share2,TextSelect,ThumbsUp,ThumbsDown} from 'lucide-react';
@@ -42,29 +43,88 @@ export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,onWhatsApp,u
     if(changed){const updated={...cur,messages};setCur(updated);persist(updated);}
     setOverview(current=>current?.map(block=>block.type==='confirm'&&block.id===blockId?{...block,confirmed:true}:block)??null);
   };
-  async function run(base:Chat,fs:File[]){
-    await adapter.saveChat(base);
-    const nid=uid();const withN:Chat={...base,messages:[...base.messages,{id:nid,role:'nova',text:'',pending:true}]};setCur(withN);setBusy(true);
-    const ac=new AbortController();abort.current=ac;let acc='';const blocks:Block[]=[];
-    try{for await(const ev of adapter.stream(base.id,base.messages,fs,ac.signal,base.projectId)){
-        if(ev.type==='text')acc+=ev.delta;else if(ev.type==='replace')acc=ev.text;else blocks.push(ev.block);
-        patch(nid,m=>({...m,text:acc,blocks:[...blocks]}));}
-      patch(nid,m=>({...m,pending:false}));if(settings.autoSpeak&&acc)speak(acc);
-    }catch(e){patch(nid,m=>({...m,pending:false,error:ac.signal.aborted?'Stopped.':String((e as Error).message||'Could not reach Nova.')}));}
-    setBusy(false);setCur(c=>{persist(c);return c;});
+  useEffect(()=>()=>{abort.current?.abort();},[adapter]);
+  async function run(base:Chat,fs:File[],onSaved?:()=>void){
+    if(abort.current)return;
+    const ac=new AbortController();
+    abort.current=ac;
+    setBusy(true);
+    try{
+      try{await adapter.saveChat(base);}
+      catch{
+        if(!ac.signal.aborted)toast({title:"Could not save the conversation",description:"Check your connection and workspace access, then retry. Nova did not process the request.",variant:"destructive"});
+        return;
+      }
+      if(ac.signal.aborted)return;
+      onSaved?.();
+      const nid=uid();
+      const pending:Msg={id:nid,role:'nova',text:'',pending:true};
+      setCur(c=>c.id===base.id?{...base,messages:[...base.messages,pending]}:c);
+      let acc='',error:string|undefined;
+      const blocks:Block[]=[];
+      try{
+        for await(const ev of adapter.stream(base.id,base.messages,fs,ac.signal,base.projectId)){
+          if(ac.signal.aborted)break;
+          if(ev.type==='text')acc+=ev.delta;else if(ev.type==='replace')acc=ev.text;else blocks.push(ev.block);
+          patch(nid,m=>({...m,text:acc,blocks:[...blocks]}));
+        }
+      }catch(e){error=String((e as Error)?.message||'Could not reach Nova.');}
+      if(ac.signal.aborted)error='Stopped.';
+      const answer={...pending,text:acc,blocks,pending:false,error};
+      patch(nid,()=>answer);
+      if(!error&&settings.autoSpeak&&acc)speak(acc);
+      try{
+        await adapter.saveChat({...base,messages:[...base.messages,answer]});
+        adapter.listChats().then(setChats).catch(()=>{});
+      }catch{
+        toast({title:"Reply history could not be saved",description:"Check your connection before leaving the chat.",variant:"destructive"});
+      }
+    }finally{
+      abort.current=null;
+      setBusy(false);
+    }
+  }
+  function tooLong(value:string){
+    if(value.length<=1200)return false;
+    toast({title:"Message is too long",description:"Shorten it to 1,200 characters. Your text is still here and nothing was sent.",variant:"destructive"});
+    return true;
   }
   function send(t=text){
-    const v=t.trim();if((!v&&!files.length)||busy)return;
+    const v=t.trim();if(mic.current||heard.length||(!v&&!files.length)||busy)return;
+    if(tooLong(v))return;
     const um:Msg={id:uid(),role:'user',text:v,files:files.map(f=>f.name)};
     const next:Chat={...cur,title:cur.messages.length?cur.title:(v||files[0]?.name||'New chat').slice(0,40),updatedAt:Date.now(),messages:[...cur.messages,um]};
-    const fs=files;setText('');setFiles([]);run(next,fs);
+    run(next,files,()=>{setText(current=>current===text?'':current);setFiles(current=>current===files?[]:current);});
   }
   function regen(id:string){const i=cur.messages.findIndex(m=>m.id===id);if(i<1||busy)return;run({...cur,messages:cur.messages.slice(0,i)},[]);}
-  function saveEdit(){if(!editing||busy)return;const i=cur.messages.findIndex(m=>m.id===editing.id);const t=editing.text.trim();if(i<0||!t)return;setEditing(null);run({...cur,messages:[...cur.messages.slice(0,i),{...cur.messages[i],text:t}]},[]);}
+  function saveEdit(){if(!editing||busy)return;const i=cur.messages.findIndex(m=>m.id===editing.id);const t=editing.text.trim();if(i<0||!t||tooLong(t))return;run({...cur,messages:[...cur.messages.slice(0,i),{...cur.messages[i],text:t}]},[],()=>setEditing(null));}
+  const mic=useRef<any>(null);
+  const [heard,setHeard]=useState<string[]>([]);
+  useEffect(()=>{
+    setHeard([]);
+    setListening(false);
+    return ()=>{const old=mic.current;mic.current=null;old?.abort?.();};
+  },[cur.id,proj,view,adapter]);
   function voice(){
-    const SR=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition;if(!SR){toast({title:"Voice input unavailable",description:"Voice input is not supported in this browser.",variant:"destructive"});return;}
-    const r=new SR();r.lang=settings.voiceLang;r.interimResults=false;r.onstart=()=>setListening(true);r.onend=()=>setListening(false);
-    r.onresult=(e:any)=>setText(t=>(t+' '+e.results[0][0].transcript).trim());r.start();
+    if(mic.current){mic.current.stop();return;}
+    const SR=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition;
+    const failed=()=>toast({title:"Voice input unavailable",description:"Please check microphone access or type your message.",variant:"destructive"});
+    if(!SR){failed();return;}
+    const r=new SR();
+    mic.current=r;
+    r.lang=settings.voiceLang;
+    r.interimResults=false;
+    r.maxAlternatives=3;
+    setListening(true);
+    r.onend=()=>{if(mic.current===r){mic.current=null;setListening(false);}};
+    r.onerror=()=>{if(mic.current===r){r.onend();failed();}};
+    r.onresult=(e:any)=>{
+      if(mic.current!==r)return;
+      const choices=voiceChoices(e.results);
+      if(choices.length===1)setText(t=>(t+' '+choices[0]).trim());
+      else if(choices.length)setHeard(choices);
+    };
+    try{r.start();}catch{r.onerror();}
   }
   const speak=(s:string)=>{if(!('speechSynthesis' in window))return;const u=new SpeechSynthesisUtterance(s.replace(/[#*\`|]/g,''));speechSynthesis.cancel();speechSynthesis.speak(u);};
   async function sendFeedback(messageId:string, feedback:"positive"|"negative", reasonCode?:"incorrect"|"incomplete"|"unclear"|"not_relevant"|"other"){
@@ -105,11 +165,16 @@ export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,onWhatsApp,u
         </div>)}<div ref={end}/></div>
       <div className="nv-comp">
         {files.length>0&&<div className="nv-row">{files.map((f,i)=><span className="nv-file" key={i}>{f.name} <button className="nv-link" onClick={()=>setFiles(files.filter((_,k)=>k!==i))} aria-label="Remove">×</button></span>)}</div>}
+        {heard.length>0&&<div role="group" aria-label="Voice transcript options" style={{display:"grid",gap:6,padding:10}}>
+          <strong>{settings.voiceLang?.startsWith("hi")?"Aapne kya kaha?":"Which did you mean?"}</strong>
+          {heard.map(line=><button key={line} className="nv-link" style={{whiteSpace:"normal",overflowWrap:"anywhere",minHeight:42,textAlign:"left"}} onClick={()=>{setText(t=>(t+" "+line).trim());setHeard([]);}}>{line}</button>)}
+          <button className="nv-link" onClick={()=>setHeard([])}>Cancel</button>
+        </div>}
         <div className="nv-box">
           <label className="nv-ic" aria-label="Attach a file">＋<input hidden type="file" accept="image/jpeg,image/png,image/webp,application/pdf,audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/mp4,audio/m4a,audio/ogg,audio/webm,audio/flac,audio/aac,.mp3,.wav,.m4a,.ogg,.webm,.flac,.aac" onChange={e=>setFiles([...files,...Array.from(e.target.files||[])])}/></label>
           <textarea rows={1} value={text} placeholder="Ask about sales, collections, expenses or stock…" onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!/Android|iPhone/i.test(navigator.userAgent)){e.preventDefault();send();}}}/>
-          <button className={`nv-ic ${listening?'live':''}`} onClick={voice} aria-label="Voice input">🎤</button>
-          {busy?<button className="nv-btn" aria-label="Stop response" onClick={()=>abort.current?.abort()}>■</button>:<button className="nv-btn" aria-label="Send message" onClick={()=>send()} disabled={!text.trim()&&!files.length}>↑</button>}
+          <button className={`nv-ic ${listening?'live':''}`} onClick={voice} disabled={busy||!!heard.length} aria-label={listening?"Stop voice input":"Voice input"}>🎤</button>
+          {busy?<button className="nv-btn" aria-label="Stop response" onClick={()=>abort.current?.abort()}>■</button>:<button className="nv-btn" aria-label="Send message" onClick={()=>send()} disabled={listening||!!heard.length||(!text.trim()&&!files.length)}>↑</button>}
         </div></div>
     </>}</main>
     <section className="nv-panel" aria-label="Live business overview"><h3>Live business overview</h3>

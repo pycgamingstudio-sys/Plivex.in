@@ -404,3 +404,12 @@
  .nv .nv-chart-axis{fill:#C1CADB}
  .nv .nv-chart-legend{color:#C1CADB}
 }
+
+/* Let the composer shrink below the intrinsic textarea width on phones. */
+.nv-comp{grid-template-columns:minmax(0,1fr);min-width:0}
+.nv-box,.nv-comp .nv-row{min-width:0;max-width:100%}
+.nv-box textarea{width:0;flex:1 1 0}
+@media(max-width:900px){
+ .nv{grid-template-columns:minmax(0,1fr)}
+ .nv-head{min-width:0;flex-wrap:wrap}
+}
