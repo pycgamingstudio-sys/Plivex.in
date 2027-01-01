@@ -6,7 +6,7 @@ import { KEYS, loadList } from "@/lib/stores";
 import { money2, exportCsv } from "@/lib/dashboardData";
 import { usePaywall } from "@/lib/paywall";
 import { buildGstr1Draft } from "@/global/tax/gstr1-draft.js";
-import { buildCashflowForecast, buildCustomBusinessReport, buildSalesTrend } from "@/global/analytics/business-insights.js";
+import { reportCurrencyNotice, buildCashflowForecast, buildCustomBusinessReport, buildSalesTrend } from "@/global/analytics/business-insights.js";
 
 const tone = { emerald: "bg-emerald-100 text-emerald-600", amber: "bg-amber-100 text-amber-600", rose: "bg-rose-100 text-rose-600", blue: "bg-blue-100 text-blue-600" };
 const validCurrency = (value) => /^[A-Z]{3}$/.test(String(value || "").trim().toUpperCase());
@@ -63,10 +63,7 @@ export default function ReportsTab() {
   const baseRevenue = revenueByCurrency.totals.get(currencyCode) || 0;
   const baseExpenses = expensesByCurrency.totals.get(currencyCode) || 0;
   const baseProfit = baseRevenue - baseExpenses;
-  const hasMixedOrUnknownCurrency = new Set([
-    ...revenueByCurrency.totals.keys(),
-    ...expensesByCurrency.totals.keys(),
-  ]).size > 1 || revenueByCurrency.unknownCurrencyCount > 0 || expensesByCurrency.unknownCurrencyCount > 0;
+  const currencyNotice = reportCurrencyNotice(currencyCode, revenueByCurrency, expensesByCurrency);
 
   const isIndia = user?.country_code === "IN";
   const gstr1Draft = isIndia ? buildGstr1Draft(filteredInvoices, { from, to }) : null;
@@ -141,7 +138,7 @@ export default function ReportsTab() {
 <section className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm">
         <h3 className="text-[14px] font-bold text-slate-900">Payment position</h3>
         <div className="mt-3 grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-emerald-100 bg-gradient-to-br from-emerald-50/80 to-white p-3"><p className="text-[10px] font-semibold uppercase text-emerald-700">Paid / Collected</p><p className="mt-1 break-words text-[15px] font-bold text-emerald-950">{paid}</p></div><div className="rounded-xl border border-amber-100 bg-gradient-to-br from-amber-50/80 to-white p-3"><p className="text-[10px] font-semibold uppercase text-amber-700">Pending</p><p className="mt-1 break-words text-[15px] font-bold text-amber-950">{pending}</p></div></div>
-        {hasMixedOrUnknownCurrency && <p className="mt-3 text-[11px] leading-relaxed text-slate-500">Totals are grouped by recorded currency. Operating difference uses only {currencyCode} records; other currencies are not converted. Some records have no valid recorded currency.</p>}
+        {currencyNotice && <p className="mt-3 text-[11px] leading-relaxed text-slate-500">{currencyNotice}</p>}
         <p className="mt-2 text-[11px] leading-relaxed text-slate-500">Operating difference is sales revenue minus recorded expenses. It is not a complete accounting profit figure and excludes taxes, cost of goods, and other adjustments not recorded here.</p>
       </section>
       {gstr1Draft && <section className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm">

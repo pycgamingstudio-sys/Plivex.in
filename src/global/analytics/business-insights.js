@@ -214,3 +214,16 @@ export function buildInventoryReorderSuggestions({items=[],safetyStockDays=7}={}
     }];
   });
 }
+
+export function reportCurrencyNotice(base, revenue, expenses) {
+  const hasForeign = [revenue, expenses].some(group =>
+    [...group.totals.keys()].some(currency => currency !== base)
+  );
+  const missing = revenue.unknownCurrencyCount + expenses.unknownCurrencyCount;
+  const messages = [];
+  if (hasForeign) {
+    messages.push(`Totals are grouped by recorded currency. Operating difference uses only ${base} records. Other currencies are not converted.`);
+  }
+  if (missing) messages.push("Some records have no valid recorded currency.");
+  return messages.join(" ");
+}
