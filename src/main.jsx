@@ -15,6 +15,7 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
 const rootElement = document.getElementById('root')
 
 if (rootElement) {
+  try { window.sessionStorage.removeItem('plivex:boot-retry') } catch { /* Storage is optional. */ }
   ReactDOM.createRoot(rootElement).render(
     <AppErrorBoundary>
       <App />
