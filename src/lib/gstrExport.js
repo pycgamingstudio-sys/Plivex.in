@@ -12,7 +12,23 @@ const parsePeriod = (fp) => {
   if (!/^(0[1-9]|1[0-2])\d{4}$/.test(fp)) throw new Error("Filing period must be MMYYYY.");
   return { month: Number(fp.slice(0, 2)), year: Number(fp.slice(2)) };
 };
-const dateInfo = (v) => { const d = new Date(v); return v && !Number.isNaN(d.getTime()) ? { d, text: [String(d.getDate()).padStart(2,"0"),String(d.getMonth()+1).padStart(2,"0"),d.getFullYear()].join("-") } : null; };
+export function isTaxInvoice(inv) {
+  return !inv.is_draft && !inv.isDraft &&
+    !/^(draft|pending_approval|awaiting_approval|rejected|cancelled|canceled|void|voided)$/i.test(String(inv.status || "").trim());
+}
+
+// A date-only issue date represents a calendar day, not midnight UTC.
+const dateInfo = (v) => { const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(v) ? v + "T12:00:00" : v); return v && !Number.isNaN(d.getTime()) ? { d, text: [String(d.getDate()).padStart(2,"0"),String(d.getMonth()+1).padStart(2,"0"),d.getFullYear()].join("-") } : null; };
+export function taxPeriodRows(items, period, now = new Date()) {
+  const target = now.getFullYear() * 12 + now.getMonth() - (period === "last" ? 1 : 0);
+  return items.filter(inv => {
+    if (!isTaxInvoice(inv)) return false;
+    if (period === "all") return true;
+    const date = dateInfo(inv.issue_date || inv.issueDate || inv.created_at || inv.createdDate);
+    return date && date.d.getFullYear() * 12 + date.d.getMonth() === target;
+  });
+}
+
 const stateFromAddress = (address) => {
   const text = String(address || "").toLowerCase();
   const states = [["andhra pradesh","37"],["arunachal pradesh","12"],["assam","18"],["bihar","10"],["chhattisgarh","22"],["goa","30"],["gujarat","24"],["haryana","06"],["himachal pradesh","02"],["jharkhand","20"],["karnataka","29"],["kerala","32"],["madhya pradesh","23"],["maharashtra","27"],["manipur","14"],["meghalaya","17"],["mizoram","15"],["nagaland","13"],["odisha","21"],["punjab","03"],["rajasthan","08"],["sikkim","11"],["tamil nadu","33"],["telangana","36"],["tripura","16"],["uttar pradesh","09"],["uttarakhand","05"],["west bengal","19"],["delhi","07"],["jammu and kashmir","01"],["ladakh","38"],["puducherry","34"],["chandigarh","04"]];
@@ -29,7 +45,7 @@ export function generateGSTR1(gstinInput, monthYear, invoices, clients = []) {
   const seen = new Set(), errors = [], b2b = new Map(), b2cl = new Map(), b2cs = new Map();
   const supplierState = gstin.slice(0, 2);
   for (const inv of invoices) {
-    if (String(inv.status || "").toLowerCase() === "cancelled" || inv.is_draft || inv.isDraft) continue;
+    if (!isTaxInvoice(inv)) continue;
     const date = dateInfo(inv.issue_date || inv.issueDate);
     if (!date || date.d.getFullYear() !== year || date.d.getMonth() + 1 !== month) continue;
     const invoiceCurrency = String(inv.currency || "").trim().toUpperCase();

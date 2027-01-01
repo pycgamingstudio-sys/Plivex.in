@@ -4,11 +4,12 @@ import { formatMoney } from "@/lib/currency";
 import { useEffect, useState, useMemo } from "react";
 import { Receipt, Download } from "lucide-react";
 import PageShell from "@/components/PageShell";
-import { backend } from "@/api/backendClient";
+import { completeTaxInvoices } from "@/lib/taxInvoicePages";
+import { backend, supabase } from "@/api/backendClient";
 import { useAuth } from "@/lib/AuthContext";
 import { getCountryExperience } from "@/global/countries/country-experience.js";
 import { getGlobalTaxCapability } from "@/global/tax/global-tax-capabilities.js";
-import { downloadGSTR1Json } from "@/lib/gstrExport";
+import { downloadGSTR1Json, taxPeriodRows } from "@/lib/gstrExport";
 import { inputCls } from "@/lib/ui";
 
 const money = (v, currency = "INR", locale) => formatMoney(Number(v) || 0, currency, locale);
@@ -28,12 +29,12 @@ export default function TaxSummary() {
   useEffect(() => {
     if (user?.country_code !== "IN" || !user?.workspace_id) return;
     let active = true;
-    setLoading(true); setLoadError("");
+    setItems([]); setGstin(""); setLoading(true); setLoadError("");
     Promise.all([
       backend.functions.invoke("listInvoices", { limit: 1000 }),
       backend.functions.invoke("workspaceRecords", { table: "business_profile", action: "get" }),
-    ]).then(([invoiceResult, profileResult]) => {
-      const invoices = invoiceResult?.data?.invoices;
+    ]).then(async ([invoiceResult, profileResult]) => {
+      const invoices = await completeTaxInvoices(invoiceResult?.data?.invoices, supabase, user.workspace_id);
       if (!Array.isArray(invoices)) throw new Error("Workspace invoices could not be loaded.");
       if (!active) return;
       setItems(invoices.map((invoice) => ({
@@ -52,17 +53,7 @@ export default function TaxSummary() {
 
   const now = new Date();
   const [fp, setFp] = useState(`${String(now.getMonth() + 1).padStart(2, "0")}${now.getFullYear()}`);
-  const filtered = useMemo(() => {
-    const current = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-    const previous = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1);
-    return items.filter((it) => {
-      const d = new Date(it.issueDate || it.createdDate);
-      if (period === "all") return true;
-      if (period === "month") return d >= current;
-      if (period === "last") return d >= previous && d < current;
-      return true;
-    });
-  }, [items, period]);
+  const filtered = useMemo(() => taxPeriodRows(items, period), [items, period]);
   const taxByCurrency = useMemo(() => {
     const totals = new Map();
     filtered.forEach((it) => {
@@ -92,7 +83,7 @@ export default function TaxSummary() {
         backend.functions.invoke("workspaceRecords", { table: "clients", action: "list" }),
         backend.functions.invoke("workspaceRecords", { table: "business_profile", action: "get" }),
       ]);
-      const invoices = invoiceResult?.data?.invoices;
+      const invoices = await completeTaxInvoices(invoiceResult?.data?.invoices, supabase, user.workspace_id);
       const clients = clientResult?.data?.records;
       const profile = profileResult?.data?.record;
       if (!Array.isArray(invoices) || !Array.isArray(clients)) throw new Error("Could not retrieve verified workspace records. Please refresh and try again.");
@@ -132,10 +123,11 @@ export default function TaxSummary() {
   }
 
   return (
-    <PageShell icon={Receipt} title="Tax summary" subtitle="Breakdown of CGST, SGST and IGST collected.">
+    <PageShell icon={Receipt} title="Tax summary" subtitle="CGST, SGST and IGST on issued invoices.">
         <TaxLookup />
       {loadError && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{loadError}</p>}
       {loading && <p className="text-xs text-muted-foreground">Loading invoices from your Main Workspace…</p>}
+      {!loading && !loadError && <>
       <div className="flex gap-1.5 rounded-lg border bg-card p-1">
         {PERIODS.map((p) => <button key={p.id} onClick={() => setPeriod(p.id)} className={`flex-1 rounded-md py-2 text-[11px] font-bold transition-colors ${period === p.id ? "bg-secondary text-primary" : "text-muted-foreground"}`}>{p.label}</button>)}
       </div>
@@ -146,6 +138,7 @@ export default function TaxSummary() {
         {taxByCurrency.length > 1 && <p className="mt-2 text-[11px] text-muted-foreground">Amounts are grouped by recorded invoice currency. No foreign-exchange conversion is performed.</p>}
         {hasForeignCurrencyInvoices && <p className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-[11px] text-amber-900">GSTR-1 export is paused for periods containing foreign-currency invoices. Verify the required INR amounts before filing; Plivex will not guess an exchange rate.</p>}
       </div>
+      </>}
       <div className="rounded-xl border bg-card p-5">
         <div className="mb-4 flex items-center gap-2"><Download className="h-4 w-4 text-primary" /><h3 className="text-[13px] font-bold">Export GSTR-1 Return (JSON)</h3></div>
         <p className="mb-4 text-[11px] text-muted-foreground">Uses the latest invoices, customers and business GSTIN fetched from your signed-in workspace. Draft and cancelled invoices are excluded.</p>
