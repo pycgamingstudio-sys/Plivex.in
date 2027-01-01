@@ -1,0 +1,77 @@
+-- Run against a disposable, fully migrated Supabase database. Synthetic records only.
+begin;
+set local lock_timeout='1s';
+set local statement_timeout='18s';
+create function pg_temp.plivex_po_qa(country text,cur text,loc text) returns jsonb language plpgsql as $qa$
+declare su uuid:=gen_random_uuid(); portal jsonb; u uuid:=gen_random_uuid(); w text:='WS-'||upper(u::text); wh uuid; product uuid; vendor uuid; po uuid; line uuid; k uuid:=gen_random_uuid(); rk uuid:=gen_random_uuid(); x jsonb; items jsonb; stage text:='fixture'; result jsonb; qty numeric;
+begin
+begin
+insert into auth.users(id,email,raw_user_meta_data) values(u,'qa-'||u||'@example.invalid','{}');
+insert into public.workspace_settings(workspace_id,country_code,currency_code,locale_code,created_by,workspace_type,onboarding_version) values(w,country,cur,loc,u,'business',1);
+perform set_config('request.jwt.claim.sub',u::text,true);
+perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+stage:='warehouse';
+insert into public.warehouses(workspace_id,code,name) values(w,'QA','Test warehouse') returning id into wh;
+stage:='stock';
+insert into public.stock(workspace_id,name,sku,quantity,warehouse_id,currency_code) values(w,'Test product','TEST',0,wh,cur) returning id into product;
+stage:='supplier';
+insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values(su,'vendor-'||su||'@example.invalid',now(),'{}');
+insert into public.suppliers(workspace_id,supplier_name,contact_email,status,created_by) values(w,'QA supplier','vendor-'||su||'@example.invalid','approved',u) returning id into vendor;
+items:=jsonb_build_array(jsonb_build_object('stock_id',product,'quantity_ordered',4,'unit_cost',12.5));
+stage:='order';
+x:=public.india_part4_create_purchase_order('QA supplier',items,'QA',current_date,null,vendor,k);
+po:=(x->>'purchase_order_id')::uuid;
+if po is null then raise exception 'order failed %',x->>'reason';end if;
+
+select id into line from public.purchase_order_items where purchase_order_id=po;
+stage:='replay order';
+x:=public.india_part4_create_purchase_order('QA supplier',items,'QA',current_date,null,vendor,k);
+if (x->>'purchase_order_id')::uuid is distinct from po then raise exception 'order duplicate';end if;
+stage:='pending hidden';
+perform set_config('request.jwt.claim.sub',su::text,true);
+if jsonb_array_length(public.main_workspace_supplier_portal_orders())<>0 then raise exception 'unexpected pending order';end if;
+perform set_config('request.jwt.claim.sub',u::text,true);
+stage:='approval';
+x:=public.main_workspace_review_purchase_order(w,po,'approved','QA');
+if x->>'ok' is distinct from 'true' then raise exception 'approval failed %',x->>'reason';end if;
+stage:='receipt';
+items:=jsonb_build_array(jsonb_build_object('purchase_order_item_id',line,'quantity',4));
+x:=public.india_part4_receive_purchase_order(po,wh,rk,items);
+if x->>'ok' is distinct from 'true' then raise exception 'receipt failed %',x->>'reason';end if;
+stage:='replay receipt';
+x:=public.india_part4_receive_purchase_order(po,wh,rk,items);
+select quantity into qty from public.stock where id=product;
+if x->>'duplicate' is distinct from 'true' or qty is distinct from 4 then raise exception 'incorrect duplicate or stock %',qty;end if;
+stage:='incorrect currency';
+x:=public.main_workspace_match_supplier_bill(w,po,'QA-bad',current_date,'EUR',50,0.01);
+if x->>'reason' is distinct from 'currency_mismatch' then raise exception 'unexpected currency response %',x->>'reason'; end if;
+stage:='bill';
+x:=public.main_workspace_match_supplier_bill(w,po,'QA',current_date,cur,50,0.01);
+stage:='portal';
+if jsonb_array_length(public.main_workspace_supplier_portal_orders())<>0 then raise exception 'wrong account';end if;
+perform set_config('request.jwt.claim.sub',su::text,true);
+select public.main_workspace_supplier_portal_orders() into portal;
+if jsonb_array_length(portal)<>1 or portal->0->>'id' is distinct from po::text
+or portal->0->>'subtotal_minor' is distinct from '5000' or portal->0->>'currency_code' is distinct from cur or portal->0->>'receipts' is distinct from '1' then raise exception 'portal mismatch %',jsonb_array_length(portal);end if;
+perform set_config('request.jwt.claim.sub',u::text,true);
+if x->>'match_status' is distinct from 'matched' then raise exception 'bill not matched'; end if;
+stage:='withdrawn approval';
+update public.suppliers set status='rejected' where id=vendor;
+perform set_config('request.jwt.claim.sub',su::text,true);
+if jsonb_array_length(public.main_workspace_supplier_portal_orders())<>0 then raise exception 'rejected supplier can see order';end if;
+perform set_config('request.jwt.claim.sub',u::text,true);
+update public.suppliers set status='approved' where id=vendor;
+stage:='return';
+items:=jsonb_build_array(jsonb_build_object('receipt_item_id',(select id from public.purchase_receipt_items where workspace_id=w),'quantity',1));
+x:=public.main_workspace_create_purchase_return(w,(select id from public.purchase_receipts where workspace_id=w),'QA-R',items,'QA damage',k,null,null);
+if x->>'ok' is distinct from 'true' then raise exception 'return failed %',x->>'reason'; end if;
+x:=public.main_workspace_create_purchase_return(w,(select id from public.purchase_receipts where workspace_id=w),'QA-R',items,'QA damage',k,null,null);
+if (select quantity from public.stock where id=product) is distinct from 3::numeric or (select count(*) from public.purchase_returns where workspace_id=w)<>1 then raise exception 'bad return';end if;
+result:=jsonb_build_object('country',country,'currency',cur,'receipt_qty',qty,'after_return',(select quantity from public.stock where id=product),'portal','passed','bill','matched');
+raise exception sqlstate 'ZX001';
+exception when sqlstate 'ZX001' then return result;
+when others then raise exception 'Warehouse test failed for % at %: %',country,stage,sqlerrm;
+end;
+end $qa$;
+select pg_temp.plivex_po_qa(c,m,l) as result from (values ('GB','GBP','en-GB'),('IN','INR','en-IN'),('US','USD','en-US'),('AE','AED','en-AE'),('CA','CAD','en-CA'),('AU','AUD','en-AU'),('SG','SGD','en-SG')) as a(c,m,l);
+rollback;
