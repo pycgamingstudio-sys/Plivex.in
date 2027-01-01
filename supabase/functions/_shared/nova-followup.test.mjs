@@ -22,3 +22,10 @@ test("retains app claim without treating it as financial evidence",()=>{
   assert.match(briefNext("hi",2,10),/confirm nahi/);
   assert.match(briefNext("en",0,10),/stockout/);
 });
+
+test("overdue invoice follow-ups retain the read topic without inheriting a send instruction",()=>{
+  const ask=content=>appRead("aur batao",[{role:"user",content}]);
+  assert.deepEqual(ask("Show me overdue invoices"),{kind:"brief",lang:"hi",followup:true});
+  assert.equal(ask("Show me overdue invoices and send reminders"),null);
+  assert.equal(ask("Send overdue invoices"),null);
+});

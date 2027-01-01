@@ -10,7 +10,7 @@ const tidy = value => String(value ?? "").normalize("NFKC").trim().toLowerCase()
 // A previous turn can select a fresh read, never provide amounts, authority or an action.
 export function readTopic(input) {
   const q = tidy(input);
-  if (/^(?:how many (?:open|overdue|pending) invoices (?:do (?:i|we) have|are there)|how many invoices are (?:open|overdue|pending)|(?:show me |show )?(?:open|pending) invoices)$/.test(q)) return {kind:"brief",lang:"en"};
+  if (/^(?:how many (?:open|overdue|pending) invoices (?:do (?:i|we) have|are there)|how many invoices are (?:open|overdue|pending)|(?:show me |show )?(?:open|pending|overdue) invoices)$/.test(q)) return {kind:"brief",lang:"en"};
   if (/^(?:invoice[s]? kitne (?:pending|overdue|open) (?:hai|hain|h)|kitne (?:pending|overdue|open) invoices? (?:hai|hain|h)|(?:pending|overdue|open) invoices? (?:kitne (?:hai|hain|h)|dikhao|batao)|कितने इनवॉइस पेंडिंग हैं)$/.test(q)) return {kind:"brief",lang:"hi"};
   const parsed = ownerIntent(q);
   if (parsed) return parsed;

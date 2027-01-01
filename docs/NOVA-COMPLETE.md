@@ -87,3 +87,18 @@ The composer keeps unsent text and attachments if the first save fails. A synchr
 Requests over 1,200 characters must be shortened instead of silently dropping trailing instructions. Both channels pause for explicit recipient changes and additional negative commands, including media captions. Manager workload checks include 500 generated English, Hindi and Hinglish claim cases with fixed visible records and denied-access assertions.
 
 The isolated PGlite fixture was dumped and loaded into another engine. Two active tenants with the same currency produced different stock and sales totals. Cross-tenant reads, inactive memberships, restricted roles and previously answered events were rejected. The fixture substitutes auth helpers. Production backup recovery, real phone and microphone checks, independent language evaluation, manual review of blueprint fixtures and staged pilot results remain open. The 3,767 selected Node tests and 11 Deno fixture tests are not a count of completed blueprint cases.
+
+## Increment 12 • Blueprint 1.1 page 14 local regression matrix
+
+From the repository root run `node scripts/nova-blueprint.mjs` or pass an unused output filename for per-case JSONL. The runner checks category counts and duplicate category inputs. It does not invoke a hosted model or send messages.
+
+| Set | Initial pass | After fix | Scope |
+| --- | ---: | ---: | --- |
+| A | 2,980 | 3,000 | Follow-ups, amount and stop phrases, shorthand, cash and reconciliation |
+| B | 3,200 | 3,200 | Invoice and tax math with synthetic rates, reorder thresholds, payroll, discounts and bill totals |
+| C | 3,500 | 3,500 | Report memory, workload claims, campaign comparison, decisions and access |
+| D | 2,200 | 2,200 | Seven time zones, WhatsApp parsers and retry behavior |
+
+Twenty follow-ups lost the read topic after “show me overdue invoices”. Added the missing read phrase and checked that combined send commands still stay out of this route. Reran the identical matrix, then expanded all 500 recovery checks with failed reads and retries. All 11,900 generated cases passed both post-fix runs.
+
+The 1,500 SQL cases use isolated PostgreSQL, real migration functions and simulated identity, permissions and approval issuance. Duplicate calls are sequential. The role-change checks cover linked report access. The stale decision checks use non-pending states. Regional cases check midnight boundaries. This is synthetic regression coverage, separate from human-reviewed answers, independent accuracy scoring, audio, live delivery, concurrent execution and release acceptance.
