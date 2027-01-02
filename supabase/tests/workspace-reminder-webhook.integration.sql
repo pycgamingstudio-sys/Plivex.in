@@ -23,6 +23,11 @@ x:=public.main_workspace_create_inventory_api_key(w,'QA',array['inventory:read']
 if x->>'ok' is distinct from 'true' then raise exception 'api %',x->>'reason';end if;
 x:=public.main_workspace_revoke_inventory_api_key(w,(x->>'id')::uuid);
 if x->>'ok' is distinct from 'true' then raise exception 'api revoke';end if;
+x:=public.main_workspace_create_webhook_subscription(w,u,'custom','QA',array['invoice.created']);
+if x->>'error' is distinct from 'PLAN_FEATURE_LOCKED' then raise exception 'unexpected plan access';end if;
+insert into public.subscriptions(user_id,workspace_id,plan_id,tier,status,started_at,expires_at) values(u,w,'qa_business','business','active',now(),now()+interval '1 day');
+insert into public.public_api_keys(workspace_id,created_by,label,key_hash,key_prefix,scopes,expires_at)
+values(w,u,'QA',encode(extensions.digest(gen_random_uuid()::text,'sha256'),'hex'),'plx_QAtest',array['workspace.read','mcp.read'],now()+interval '1 hour');
 x:=public.main_workspace_create_einvoice_webhook_subscription(w,u,'QA callback');
 if x->>'ok' is distinct from 'true' then raise exception 'callback %',x->>'error';end if;
 x:=public.main_workspace_create_webhook_subscription(w,u,'custom','QA',array['invoice.created']);

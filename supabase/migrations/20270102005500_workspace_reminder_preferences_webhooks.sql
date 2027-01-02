@@ -20,6 +20,9 @@ begin
   select 1 from public.workspace_members where workspace_id=p_workspace_id
    and user_id=p_user_id and status='active' and role in ('admin','manager')
  ) then return jsonb_build_object('ok',false,'error','ACCESS_DENIED'); end if;
+ if not public.plan_feature_allowed(p_workspace_id,'webhooks') then
+  return jsonb_build_object('ok',false,'error','PLAN_FEATURE_LOCKED');
+ end if;
  if p_provider_key not in ('shopify','custom') or p_label is null
   or length(btrim(p_label)) not between 2 and 100 or p_event_types is null
   or cardinality(p_event_types) not between 1 and 8
