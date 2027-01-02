@@ -35,5 +35,5 @@ test("scheduler rejects stale schedule versions so repeated settings cannot send
   assert.match(sweep, /admin\.rpc\("claim_due_invoice_reminder", \{ p_event_id: event\.id \}\)/);
   assert.match(claim, /i\.reminder_schedule_version is distinct from e\.schedule_version/i);
   assert.match(claim, /if coalesce\(due,0\)<=0 then\s*update public\.invoice_reminder_events set status='cancelled'/i);
-  assert.match(sweep, /invoice\.action !== "send"/);
+  assert.match(sweep, /invoice\?\.action !== "send"/);
 });
