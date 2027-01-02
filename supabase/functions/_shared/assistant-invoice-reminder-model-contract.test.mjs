@@ -31,5 +31,9 @@ test("reminder service enforces workspace role, unpaid invoice, due date, email 
 });
 
 test("scheduler rejects stale schedule versions so repeated settings cannot send old events", () => {
-  assert.match(sweep, /Number\(invoice\.reminder_schedule_version \|\| 0\) !== Number\(event\.schedule_version \|\| 0\)/);
+  const claim = readFileSync(new URL("../../migrations/20270102012800_claim_due_invoice_reminder.sql", import.meta.url), "utf8");
+  assert.match(sweep, /admin\.rpc\("claim_due_invoice_reminder", \{ p_event_id: event\.id \}\)/);
+  assert.match(claim, /i\.reminder_schedule_version is distinct from e\.schedule_version/i);
+  assert.match(claim, /if coalesce\(due,0\)<=0 then\s*update public\.invoice_reminder_events set status='cancelled'/i);
+  assert.match(sweep, /invoice\?\.action !== "send"/);
 });
