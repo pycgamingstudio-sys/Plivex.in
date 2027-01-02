@@ -53,7 +53,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: dueEvents, error } = await admin.from("invoice_reminder_events")
       .select("id,workspace_id,invoice_id,stage,scheduled_for,schedule_version,attempt_count,recipient_email,status")
-      .in("status", ["scheduled", "on_hold", "failed"])
+      .in("status", ["scheduled", "failed"])
       .lte("scheduled_for", today)
       .lt("attempt_count", 3)
       .order("scheduled_for", { ascending: true })
@@ -62,50 +62,15 @@ Deno.serve(async (req: Request) => {
 
     let sent = 0, cancelled = 0, failed = 0, skipped = 0;
     for (const event of dueEvents || []) {
-      const { data: invoice, error: invoiceError } = await admin.from("invoices")
-        .select("id,workspace_id,status,is_draft,reminder_enabled,reminder_hold,reminder_schedule_version,reminder_language,number,client_name,client_email,business_name,currency,total,due_date")
-        .eq("id", event.invoice_id).eq("workspace_id", event.workspace_id).maybeSingle();
-
-      if (invoiceError) {
-        failed++;
-        console.error("reminder invoice lookup failed", event.id, invoiceError.message);
-        continue;
-      }
-
-      if (!invoice || !invoice.reminder_enabled || invoice.reminder_hold || invoice.is_draft ||
-          ["Paid", "Cancelled"].includes(invoice.status) ||
-          Number(invoice.reminder_schedule_version || 0) !== Number(event.schedule_version || 0)) {
-        const { error: cancelError } = await admin.from("invoice_reminder_events")
-          .update({ status: "cancelled", failure_reason: null, updated_at: now.toISOString() })
-          .eq("id", event.id).in("status", ["scheduled", "on_hold", "failed"]);
-        if (cancelError) failed++; else cancelled++;
-        continue;
-      }
-
-      const to = String(event.recipient_email || invoice.client_email || "").trim().toLowerCase();
-      if (!validEmail(to)) {
-        await admin.from("invoice_reminder_events")
-          .update({ status: "failed", failure_reason: "Customer email is missing or invalid.", updated_at: now.toISOString() })
-          .eq("id", event.id).in("status", ["scheduled", "on_hold", "failed"]);
-        failed++;
-        continue;
-      }
-
-      // Atomic claim prevents overlapping cron invocations from sending the same event.
-      const { data: claimed, error: claimError } = await admin.from("invoice_reminder_events")
-        .update({ status: "sending", attempt_count: Number(event.attempt_count || 0) + 1, recipient_email: to, failure_reason: null, updated_at: new Date().toISOString() })
-        .eq("id", event.id).in("status", ["scheduled", "on_hold", "failed"]).lt("attempt_count", 3)
-        .select("id").maybeSingle();
-      if (claimError) {
-        failed++;
-        console.error("reminder claim failed", event.id, claimError.message);
-        continue;
-      }
-      if (!claimed) { skipped++; continue; }
+      const { data: invoice, error: claimError } = await admin.rpc("claim_due_invoice_reminder", { p_event_id: event.id });
+      if (claimError || invoice?.action === "failed") { failed++; continue; }
+      if (invoice?.action === "cancelled") { cancelled++; continue; }
+      if (invoice?.action !== "send") { skipped++; continue; }
+      const to = invoice.to;
 
       const hindi = invoice.reminder_language === "hi";
       const locale = localeForCurrency(String(invoice.currency || ""));
-      const amount = Number(invoice.total || 0).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const amount = Number(invoice.outstanding).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       const currency = invoice.currency === "INR" ? "₹" : String(invoice.currency || "₹");
       const due = dateLabel(invoice.due_date || "", locale);
       const stageLabels: Record<string, string> = {
@@ -125,8 +90,9 @@ Deno.serve(async (req: Request) => {
         ? '<!doctype html><html lang="hi"><body style="margin:0;background:#fff;font-family:Arial,sans-serif;color:#171717"><div style="max-width:560px;margin:auto;padding:24px"><p>' + businessName + ' की ओर से</p><h2>भुगतान अनुस्मारक</h2><p>नमस्ते ' + clientName + ',</p><p>Invoice <b>' + invoiceNumber + '</b> का भुगतान अभी लंबित दिख रहा है। यह ' + esc(stageLabels[event.stage] || "भुगतान") + ' के लिए एक विनम्र अनुस्मारक है।</p><p>देय राशि: <b>' + esc(currency) + ' ' + esc(amount) + '</b></p>' + (due ? '<p>देय तिथि: <b>' + esc(due) + '</b></p>' : "") + '<p>यदि आपने भुगतान पहले ही कर दिया है, तो कृपया इस संदेश को अनदेखा करें और व्यवसाय से संपर्क करें।</p><p>धन्यवाद।</p></div></body></html>'
         : '<!doctype html><html><body style="margin:0;background:#fff;font-family:Arial,sans-serif;color:#171717"><div style="max-width:560px;margin:auto;padding:24px"><p>From ' + businessName + '</p><h2>Payment reminder</h2><p>Hi ' + clientName + ',</p><p>Payment for invoice <b>' + invoiceNumber + '</b> is still marked as pending. This is a friendly reminder (' + esc(stageLabels[event.stage] || "payment follow-up") + ').</p><p>Amount due: <b>' + esc(currency) + ' ' + esc(amount) + '</b></p>' + (due ? '<p>Due date: <b>' + esc(due) + '</b></p>' : "") + '<p>If you have already paid, please ignore this message and contact the business so the records can be updated.</p><p>Thank you.</p></div></body></html>';
 
+      let usingBrevo = false;
       try {
-        let response: Response;
+        let response: Response | undefined;
         if (provider === "resend") {
           response = await fetch("https://api.resend.com/emails", {
             method: "POST",
@@ -137,7 +103,10 @@ Deno.serve(async (req: Request) => {
             },
             body: JSON.stringify({ from, to: [to], subject, html }),
           });
-        } else {
+        }
+        // Only fail over on a definitive credential rejection, never on a timeout.
+        if (provider === "brevo" || (brevoApiKey && [401, 403].includes(response!.status))) {
+          usingBrevo = true;
           const senderMatch = from.match(/^(.*?)\s*<([^<>]+)>$/);
           const senderEmail = (senderMatch?.[2] || from).trim();
           const senderName = (senderMatch?.[1] || Deno.env.get("MAIL_FROM_NAME") || "Plivex").trim();
@@ -147,12 +116,13 @@ Deno.serve(async (req: Request) => {
             body: JSON.stringify({ sender: { name: senderName, email: senderEmail }, to: [{ email: to }], subject, htmlContent: html }),
           });
         }
+        if (!response) throw new Error("No provider response");
         if (!response.ok) {
-          const detail = (await response.text()).slice(0, 240);
+          await response.body?.cancel().catch(() => {});
           await admin.from("invoice_reminder_events")
             .update({ status: "failed", failure_reason: "Email provider rejected the message (HTTP " + response.status + ").", updated_at: new Date().toISOString() })
             .eq("id", event.id).eq("status", "sending");
-          console.error("reminder provider rejected", response.status, detail);
+          console.error("reminder provider rejected", response.status);
           failed++;
           continue;
         }
@@ -181,7 +151,7 @@ Deno.serve(async (req: Request) => {
         await admin.from("invoice_reminder_events")
           .update({
             status: "failed",
-            attempt_count: provider === "brevo" ? 3 : Number(event.attempt_count || 0) + 1,
+            attempt_count: usingBrevo ? 3 : invoice.attempt,
             failure_reason: "Temporary email delivery error. The scheduler will retry when safe.",
             updated_at: new Date().toISOString(),
           })
