@@ -1,0 +1,96 @@
+-- Disposable test fixtures only. Run the entire file in one transaction.
+begin;
+set local statement_timeout='35s';
+create temporary table qa_results(country text, result jsonb) on commit drop;
+do $qa$
+declare x record; u uuid; lead_id_qa uuid; client_qa uuid; portal_qa uuid; contact_qa uuid; guest uuid; ticket uuid; wh uuid; wh2 uuid; sku_id uuid; po uuid; pi_id uuid; supp uuid; tok text; chart uuid; bank uuid; data jsonb; approver uuid; rid uuid; w text; k uuid; c uuid; v uuid; r uuid; a jsonb; b jsonb; t uuid; step text;
+begin
+for x in select * from (values ('IN','INR','en-IN'),('GB','GBP','en-GB'),('US','USD','en-US'),('CA','CAD','en-CA'),('AU','AUD','en-AU'),('AE','AED','en-AE'),('SG','SGD','en-SG')) f(cc,cur,loc) loop
+begin
+step:='fixture';perform set_config('request.jwt.claim.sub','',true);u:=gen_random_uuid();k:=gen_random_uuid();c:=gen_random_uuid();v:=gen_random_uuid();r:=gen_random_uuid();
+insert into auth.users(id,email,raw_user_meta_data) values(u,u::text||'@example.invalid','{}');
+select workspace_id into strict w from profiles where id=u;
+insert into workspace_settings(workspace_id,country_code,currency_code,locale_code,business_os_support_enabled,business_os_tasks_enabled,business_os_contracts_enabled,business_os_financial_intelligence_enabled) values(w,x.cc,x.cur,x.loc,true,true,true,true);
+perform set_config('request.jwt.claim.sub',u::text,true);
+insert into subscriptions(user_id,workspace_id,plan_id,tier,status,started_at,expires_at,internal_plan_key,plan_version,plan,currency,country_code,locale_code) values(u,w,'qa_business','business','active',now()-interval '1 day',now()+interval '1 day','business',2,'business',x.cur,x.cc,x.loc);
+step:='lead';
+insert into public.leads(workspace_id,name,email,company,currency_code,owner_id) values(w,'QA buyer',u::text||'@example.invalid','QA shop',x.cur,u) returning id into lead_id_qa;
+step:='convert';a:=main_workspace_convert_lead_to_client(w,lead_id_qa);
+client_qa:=(a->>'client_id')::uuid;if client_qa is null then raise exception '%',a;end if;
+step:='replay';b:=main_workspace_convert_lead_to_client(w,lead_id_qa);
+if b->>'client_id' is distinct from client_qa::text or (select count(*) from clients where workspace_id=w)<>1 then raise exception '%',b;end if;
+step:='ticket';data:=jsonb_build_object('customer_id',client_qa,'subject','QA question','body','Test ticket in rollback');
+a:=main_workspace_support_command(w,'create_ticket',data,k);t:=(a->>'id')::uuid;if t is null then raise exception '%',a;end if;
+step:='replay ticket';b:=main_workspace_support_command(w,'create_ticket',data,k);if b->>'id' is distinct from t::text then raise exception '%',b;end if;
+step:='assign';a:=main_workspace_support_command(w,'assign',jsonb_build_object('ticket_id',t,'assignee',u),gen_random_uuid());
+if not exists(select 1 from workspace_support_tickets where id=t and assignee=u) then raise exception '%',a;end if;
+step:='resolve';a:=main_workspace_support_command(w,'set_status',jsonb_build_object('ticket_id',t,'status','resolved'),gen_random_uuid());
+if not exists(select 1 from workspace_support_tickets where id=t and status='resolved') then raise exception '%',a;end if;
+step:='portal setup';
+insert into global.workspaces(name,country_code,currency_code,locale_code,created_by) values('QA portal',x.cc,x.cur,x.loc,u) returning id into portal_qa;
+update workspace_settings set legacy_global_workspace_id=portal_qa where workspace_id=w;
+insert into global.clients(workspace_id,name,created_by) values(portal_qa,'QA client',u) returning id into contact_qa;
+guest:=gen_random_uuid();perform set_config('request.jwt.claim.sub','',true);
+insert into auth.users(id,email,raw_user_meta_data,email_confirmed_at) values(guest,guest::text||'@example.invalid','{}',now());
+perform set_config('request.jwt.claim.sub',guest::text,true);
+step:='before access';a:=main_workspace_support_portal(portal_qa,contact_qa,'list','{}',null);
+if a->>'ok' is distinct from 'false' then raise exception 'grant missing';end if;
+step:='portal grant';insert into global.customer_portal_access(workspace_id,client_id,user_id,granted_by) values(portal_qa,contact_qa,guest,u);
+step:='portal open';a:=main_workspace_support_portal(portal_qa,contact_qa,'create','{"subject":"Delivery question","body":"Sample inquiry"}',gen_random_uuid());
+ticket:=(a->>'id')::uuid;if ticket is null then raise exception '%',a;end if;
+step:='visibility';a:=main_workspace_support_portal(portal_qa,contact_qa,'list','{}',null);
+if jsonb_array_length(a->'tickets') is distinct from 1 or a#>>'{tickets,0,id}' is distinct from ticket::text then raise exception 'ticket scope';end if;
+perform set_config('request.jwt.claim.sub',u::text,true);
+step:='private note';a:=main_workspace_support_command(w,'note',jsonb_build_object('ticket_id',ticket,'body','Internal test note'),gen_random_uuid());if a->>'ok' is distinct from 'true' then raise exception '%',a;end if;
+step:='public reply';b:=main_workspace_support_command(w,'reply',jsonb_build_object('ticket_id',ticket,'body','QA visible reply'),gen_random_uuid());if b->>'ok' is distinct from 'true' then raise exception '%',b;end if;
+perform set_config('request.jwt.claim.sub',guest::text,true);
+step:='thread';a:=main_workspace_support_portal(portal_qa,contact_qa,'thread',jsonb_build_object('ticket_id',ticket),null);
+if a->>'ok' is distinct from 'true' or a::text like '%Internal test note%' or a::text not like '%QA visible reply%' then raise exception 'thread filtering';end if;
+step:='revoke';update global.customer_portal_access set revoked_at=now() where user_id=guest and client_id=contact_qa;
+a:=main_workspace_support_portal(portal_qa,contact_qa,'list','{}',null);if a->>'ok' is distinct from 'false' then raise exception 'revoke failed';end if;
+perform set_config('request.jwt.claim.sub',u::text,true);
+step:='inventory';
+insert into warehouses(workspace_id,code,name) values(w,'QA1','Main QA') returning id into wh;
+insert into warehouses(workspace_id,code,name) values(w,'QA2','Second QA') returning id into wh2;
+insert into stock(workspace_id,warehouse_id,name,sku,quantity,price,purchase_cost,currency_code) values(w,wh,'Sample','SKU-QA',0,25,10,x.cur) returning id into sku_id;
+insert into suppliers(workspace_id,supplier_name,contact_email) values(w,'Fixture supplier','test@example.invalid') returning id into supp;
+data:=jsonb_build_array(jsonb_build_object('stock_id',sku_id,'quantity_ordered',10,'unit_cost',10));
+step:='purchase order';a:=india_part4_create_purchase_order('Fixture supplier',data,null,null,null,supp,k);
+if a->>'reason' is distinct from 'approved_supplier_required' then raise exception 'supplier approval missing';end if;
+update suppliers set status='approved',reviewed_by=u,reviewed_at=now() where id=supp;
+a:=india_part4_create_purchase_order('Fixture supplier',data,null,null,null,supp,k);
+po:=(a->>'purchase_order_id')::uuid;if po is null then raise exception '%',a;end if;
+if not exists(select 1 from purchase_orders where id=po and currency_code=x.cur) then raise exception 'order currency';end if;
+select id into strict pi_id from purchase_order_items where purchase_order_id=po;
+if not exists(select 1 from purchase_order_items where id=pi_id and currency_code=x.cur) then raise exception 'line currency';end if;
+step:='approve';a:=main_workspace_review_purchase_order(w,po,'approved','QA approval');if a->>'ok' is distinct from 'true' then raise exception '%',a;end if;
+step:='receive';data:=jsonb_build_array(jsonb_build_object('purchase_order_item_id',pi_id,'quantity',10));
+update stock set currency_code=case when x.cur='USD' then 'GBP' else 'USD' end where id=sku_id;
+b:=india_part4_receive_purchase_order(po,wh,r,data);
+if b->>'ok' is distinct from 'false' or exists(select 1 from purchase_receipts where purchase_order_id=po) then raise exception 'currency rejection did not roll back';end if;
+update stock set currency_code=x.cur where id=sku_id;
+a:=india_part4_receive_purchase_order(po,wh,r,data);if a->>'ok' is distinct from 'true' then raise exception '%',a;end if;
+step:='receipt replay';b:=india_part4_receive_purchase_order(po,wh,r,data);if b->>'receipt_id' is distinct from a->>'receipt_id' or (select quantity from stock where id=sku_id) is distinct from 10 then raise exception 'receipt replay';end if;
+step:='match bill';
+a:=main_workspace_match_supplier_bill(w,po,'QA-1',current_date,x.cur,100);
+if a->>'match_status' is distinct from 'matched' or (a->>'variance_total')::numeric is distinct from 0 then raise exception 'bill mismatch %',a;end if;
+step:='move';a:=india_part4_transfer_stock(sku_id,wh2,4,c);if a->>'ok' is distinct from 'true' then raise exception '%',a;end if;
+step:='transfer replay';b:=india_part4_transfer_stock(sku_id,wh2,4,c);if b->>'transfer_id' is distinct from a->>'transfer_id' then raise exception 'transfer duplicate';end if;
+step:='value';if (select sum(quantity*purchase_cost) from stock where workspace_id=w) is distinct from 100 or (select quantity from stock where id=sku_id) is distinct from 6 or not exists(select 1 from stock where warehouse_id=wh2 and quantity=4 and currency_code=x.cur) then raise exception 'stock or value mismatch';end if;
+
+step:='return';select id into strict pi_id from purchase_receipt_items where receipt_id=(select id from purchase_receipts where purchase_order_id=po);
+data:=jsonb_build_array(jsonb_build_object('receipt_item_id',pi_id,'quantity',2));
+a:=main_workspace_create_purchase_return(w,(select id from purchase_receipts where purchase_order_id=po),'QA-RET',data,'Sample return',v,'QA-CREDIT',20);
+if a->>'ok' is distinct from 'true' then raise exception 'return %',a;end if;
+if (select sum(quantity*purchase_cost) from stock where workspace_id=w) is distinct from 80 then raise exception 'value after return';end if;
+step:='reject mixed costs';
+update stock set currency_code=case when x.cur='USD' then 'GBP' else 'USD' end where warehouse_id=wh2;
+a:=india_part4_transfer_stock(sku_id,wh2,1,gen_random_uuid());
+if a->>'ok' is distinct from 'false' or (select quantity from stock where id=sku_id) is distinct from 4 then raise exception 'mixed transfer %',a;end if;
+
+insert into qa_results values(x.cc,'{"passed":true}');exception when others then insert into qa_results values(x.cc,jsonb_build_object('step',step,'reason',left(sqlerrm,150)));end;end loop;
+if (select count(*) from qa_results where result='{"passed":true}')<>7 then
+  raise exception 'Failed checks: %',(select jsonb_agg(to_jsonb(q)) from qa_results q where result<>'{"passed":true}');
+end if;
+end $qa$;
+select result,array_agg(country) countries from qa_results group by result;rollback;
