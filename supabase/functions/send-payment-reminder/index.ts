@@ -12,6 +12,41 @@ function safeInvoiceUrl(value: unknown) {
   } catch { return ""; }
 }
 
+// Check credentials without submitting a message or exposing account details.
+type Probe = "missing" | "accepted" | "rejected" | "limited" | "unavailable";
+const cached = new Map<string, { until: number; value: Promise<Probe> }>();
+function checkProvider(provider: "Brevo" | "Resend"): Promise<Probe> {
+  const existing = cached.get(provider);
+  if (existing && existing.until > Date.now()) return existing.value;
+  const value = probeProvider(provider);
+  cached.set(provider, { until: Date.now() + 60_000, value });
+  return value;
+}
+async function probeProvider(provider: "Brevo" | "Resend"): Promise<Probe> {
+  const brevo = provider === "Brevo";
+  const key = Deno.env.get(brevo ? "BREVO_API_KEY" : "RESEND_API_KEY");
+  if (!key) return "missing";
+  try {
+    const headers = new Headers({ Accept: "application/json" });
+    headers.set(brevo ? "api-key" : "Authorization", brevo ? key : "Bearer " + key);
+    const response = await fetch(brevo ? "https://api.brevo.com/v3/account" : "https://api.resend.com/domains?limit=1", {
+      method: "GET", headers, signal: AbortSignal.timeout(4000), redirect: "error",
+    });
+    if (response.ok) {
+      await response.body?.cancel().catch(() => {});
+      return "accepted";
+    }
+    const error = await response.json().catch(() => ({}));
+    const message = String(error?.message || "");
+    if ([400, 401, 403].includes(response.status)) {
+      if (/sending access|send emails only|only send|missing required scopes/i.test(message) || error?.name === "invalid_permission") return "limited";
+      if (/key not found|key is invalid|key is not active|invalid api key|invalid key|unauthorized key/i.test(message)) return "rejected";
+      return "limited";
+    }
+  } catch { /* Network failure does not establish that a key is invalid. */ }
+  return "unavailable";
+}
+
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   if (!isAllowedOrigin(origin)) return jsonResponse({ error: "Origin not allowed" }, 403, origin);
@@ -33,8 +68,9 @@ Deno.serve(async (req: Request) => {
       const senderEmail = (senderMatch ? senderMatch[2] : fromAddress).trim();
       const fromReady = validEmail(senderEmail);
       const provider = brevoConfigured ? "Brevo" : resendConfigured ? "Resend" : "Not configured";
+      const [brevoStatus, resendStatus] = await Promise.all([checkProvider("Brevo"), checkProvider("Resend")]);
       return jsonResponse({
-        ok: true, provider, brevoConfigured, resendConfigured,
+        ok: true, brevoStatus, resendStatus, provider, brevoConfigured, resendConfigured,
         fallbackConfigured: brevoConfigured && resendConfigured,
         fromAddress: fromReady ? fromAddress : null, fromReady,
         ready: fromReady && (brevoConfigured || resendConfigured),

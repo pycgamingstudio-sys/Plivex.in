@@ -97,6 +97,9 @@ function EmailSettingsCard() {
 
   useEffect(() => { let active=true; db.functions.invoke("sendPaymentReminder",{action:"provider_status"}).then(({data,error})=>{if(!active)return;if(error||data?.ok!==true){setProviderStatus({ready:false,error:data?.error||error?.message||"Could not verify provider readiness."});}else setProviderStatus(data);}).catch(error=>{if(active)setProviderStatus({ready:false,error:error?.message||"Could not verify provider readiness."});}).finally(()=>{if(active)setStatusLoading(false);});return()=>{active=false;};},[]);
 
+  const checks = [["Brevo", providerStatus?.brevoStatus], ["Resend", providerStatus?.resendStatus]];
+  const rejected = checks.some(([, state]) => state === "rejected");
+  const labels = { accepted: "Account check passed", rejected: "API key rejected", limited: "Account access restricted", unavailable: "Check unavailable", missing: "Not configured" };
   const sendTest = async () => {
     if (!testEmail.trim()) { setMsg({ kind: "error", text: "Enter a recipient email to send a test reminder." }); return; }
     setTesting(true); setMsg(null);
@@ -128,7 +131,21 @@ function EmailSettingsCard() {
         </div>
       </div>
 
-      <div className="rounded-lg border p-3 text-[11px] leading-relaxed"><div className="flex flex-wrap items-center justify-between gap-2"><strong>Email provider status</strong><span className={`rounded-full px-2 py-1 font-semibold ${providerStatus?.ready?"bg-emerald-50 text-emerald-700":"bg-amber-50 text-amber-800"}`}>{statusLoading?"Checking…":providerStatus?.ready?"Configured":"Setup required"}</span></div>{!statusLoading&&providerStatus?.ready?<><p className="mt-2">Provider: <strong>{providerStatus.provider}</strong>{providerStatus.fallbackConfigured?" · Resend fallback configured":""}</p><p>From address: <strong>{providerStatus.fromAddress}</strong></p><p className="mt-1 text-muted-foreground">Server-side credentials: BREVO_API_KEY {providerStatus.brevoConfigured?"configured":"missing"} · RESEND_API_KEY {providerStatus.resendConfigured?"configured":"missing"}</p></>:<p className="mt-2 text-amber-800">{statusLoading?"Checking server-side provider configuration…":providerStatus?.error||"Configure a provider API key and MAIL_FROM in Supabase Edge Function secrets."}</p>}<p className="mt-2 text-muted-foreground">Credentials stay on the server. Send a test to check whether the provider accepts email.</p></div>
+      <div className="rounded-xl border border-slate-200 p-4 text-xs leading-relaxed">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <strong>Email provider status</strong>
+          <span role="status" className={rejected || !providerStatus?.ready ? "text-amber-800" : "text-slate-600"}>
+            {statusLoading ? "Checking…" : rejected ? "Check credentials" : providerStatus?.ready ? "Configured" : "Setup required"}
+          </span>
+        </div>
+        {!statusLoading && checks.map(([name, state]) => state && <div key={name} className="mt-2 flex flex-wrap justify-between gap-2">
+          <strong>{name}</strong>
+          <span className={state === "rejected" ? "font-semibold text-red-700" : "text-slate-600"}>{labels[state] || "Not checked"}</span>
+        </div>)}
+        {providerStatus?.fromAddress && <p className="mt-2 break-words">From address: {providerStatus.fromAddress}</p>}
+        {!statusLoading && !providerStatus?.ready && <p className="mt-2 text-amber-800">{providerStatus?.error || "Ask an administrator to configure the sender and an email provider."}</p>}
+        <p className="mt-2 text-muted-foreground">{rejected ? "Ask an administrator to update rejected keys in Supabase Edge Function secrets." : "Account checks do not send email. Sending-only keys may restrict account checks."}</p>
+      </div>
 
       <label className="block text-[12px] font-semibold text-muted-foreground">Reminder schedule
         <select value={schedule} disabled={!schedule || saving || !canEdit} onChange={(e) => saveSchedule(e.target.value)} className={inputCls}>
