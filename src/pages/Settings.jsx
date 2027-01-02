@@ -1,7 +1,7 @@
 import { MotionSettings } from "@/components/ui/Experience";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { SUPPORTED_CURRENCIES } from "@/lib/currency";
-import { backend as db, APP_EDITION, isUnifiedBuild } from '@/api/backendClient';
+import { supabase, backend as db, APP_EDITION, isUnifiedBuild } from '@/api/backendClient';
 
 import { useEffect, useState } from "react";
 import { Settings as SettingsIcon, Check, Bell, Send, Loader2, ShieldCheck } from "lucide-react";
@@ -14,7 +14,7 @@ import WorkspaceCountrySettings from "@/components/global/WorkspaceCountrySettin
 import PlatformTaxPublisherCard from "@/components/global/PlatformTaxPublisherCard";
 import { useAuth } from "@/lib/AuthContext";
 
-const EMAIL_KEY = "invoicepulse:emailSettings";
+
 
 export default function Settings() {
   const { user } = useAuth();
@@ -40,7 +40,7 @@ export default function Settings() {
           </>
         )}
         <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E8E7EF] bg-[#FAFAFC] p-3.5"><div><p className="text-[13px] font-semibold">Dark theme</p><p className="text-[11px] text-muted-foreground">Toggle the workspace appearance.</p></div><button type="button" role="switch" aria-label="Dark theme" aria-checked={!!dark} onClick={() => setDark(!dark)} className={`relative h-6 w-11 rounded-full transition-colors ${dark ? "bg-primary" : "bg-muted"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${dark ? "left-[22px]" : "left-0.5"}`} /></button></div>
-        <p className="flex items-center gap-1.5 text-[11px] text-emerald-600"><Check className="h-3.5 w-3.5" />Saved automatically</p>
+  
       </div>
       <div className="mt-4"><DataImportExport /></div>
       <div className="mt-4 rounded-2xl border border-[#E8E7EF] bg-white p-4 shadow-[0_1px_2px_rgba(24,24,40,.03)]">
@@ -51,19 +51,50 @@ export default function Settings() {
       </div>
       <div className="mt-4"><WorkspaceCountrySettings lockCountry={true} /></div>
       <PlatformTaxPublisherCard />
-      <div className="mt-4"><EmailSettingsCard /></div>
+      <div className="mt-4"><EmailSettingsCard key={user?.workspace_id} /></div>
     </PageShell>
   );
 }
 
 function EmailSettingsCard() {
-  const [cfg, setCfg] = useLocalState(EMAIL_KEY, { reminderSchedule: "due_date" });
+  const { user } = useAuth();
+  const [schedule, setSchedule] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [reload, setReload] = useState(0);
+  const canEdit = ["admin", "manager"].includes(user?.role);
+  useEffect(() => {
+    let active = true;
+    setSchedule("");
+    setNotice("");
+    supabase.rpc("workspace_reminder_schedule", { p_schedule: null }).then(({ data, error }) => {
+      if (!active) return;
+      if (error || !data) setNotice("Could not load the reminder schedule.");
+      else setSchedule(data);
+    });
+    return () => { active = false; };
+  }, [user?.workspace_id, reload]);
+  async function saveSchedule(value) {
+    if (!canEdit || saving) return;
+    setSaving(true);
+    setNotice("");
+    try {
+      const { data, error } = await supabase.rpc("workspace_reminder_schedule", { p_schedule: value });
+      if (error || data !== value) throw new Error();
+      setSchedule(data);
+      setNotice("Schedule saved for this workspace.");
+    } catch {
+      setNotice("Could not confirm the change. Reload to check the current schedule.");
+    } finally {
+      setSaving(false);
+    }
+  }
   const [testing, setTesting] = useState(false);
   const [testEmail, setTestEmail] = useState("");
   const [msg, setMsg] = useState(null);
   const [providerStatus,setProviderStatus] = useState(null);
   const [statusLoading,setStatusLoading] = useState(true);
-  const update = (k, v) => setCfg((c) => ({ ...c, [k]: v }));
+
   useEffect(() => { let active=true; db.functions.invoke("sendPaymentReminder",{action:"provider_status"}).then(({data,error})=>{if(!active)return;if(error||data?.ok!==true){setProviderStatus({ready:false,error:data?.error||error?.message||"Could not verify provider readiness."});}else setProviderStatus(data);}).catch(error=>{if(active)setProviderStatus({ready:false,error:error?.message||"Could not verify provider readiness."});}).finally(()=>{if(active)setStatusLoading(false);});return()=>{active=false;};},[]);
 
   const sendTest = async () => {
@@ -81,7 +112,7 @@ function EmailSettingsCard() {
       setMsg({ kind: "ok", text: `Test reminder sent to ${testEmail.trim()}.` });
     } catch (e) {
       const text = e?.response?.data?.error || e?.message || "Failed to send test reminder.";
-      setMsg({ kind: "error", text });
+      setMsg({ kind: "error", text: text === "Email provider could not send the reminder." ? "Sending failed. Ask your administrator to check the server email credentials and provider logs." : text });
     } finally {
       setTesting(false);
     }
@@ -97,16 +128,22 @@ function EmailSettingsCard() {
         </div>
       </div>
 
-      <div className="rounded-lg border p-3 text-[11px] leading-relaxed"><div className="flex flex-wrap items-center justify-between gap-2"><strong>Email provider status</strong><span className={`rounded-full px-2 py-1 font-semibold ${providerStatus?.ready?"bg-emerald-50 text-emerald-700":"bg-amber-50 text-amber-800"}`}>{statusLoading?"Checking…":providerStatus?.ready?"Ready":"Setup required"}</span></div>{!statusLoading&&providerStatus?.ready?<><p className="mt-2">Provider: <strong>{providerStatus.provider}</strong>{providerStatus.fallbackConfigured?" · Resend fallback configured":""}</p><p>From address: <strong>{providerStatus.fromAddress}</strong></p><p className="mt-1 text-muted-foreground">Server-side credentials: BREVO_API_KEY {providerStatus.brevoConfigured?"configured":"missing"} · RESEND_API_KEY {providerStatus.resendConfigured?"configured":"missing"}</p></>:<p className="mt-2 text-amber-800">{statusLoading?"Checking server-side provider configuration…":providerStatus?.error||"Configure a provider API key and MAIL_FROM in Supabase Edge Function secrets."}</p>}<p className="mt-2 text-muted-foreground">API keys remain server-side and are never displayed or stored in the browser. Required secrets: BREVO_API_KEY or RESEND_API_KEY, plus MAIL_FROM.</p></div>
+      <div className="rounded-lg border p-3 text-[11px] leading-relaxed"><div className="flex flex-wrap items-center justify-between gap-2"><strong>Email provider status</strong><span className={`rounded-full px-2 py-1 font-semibold ${providerStatus?.ready?"bg-emerald-50 text-emerald-700":"bg-amber-50 text-amber-800"}`}>{statusLoading?"Checking…":providerStatus?.ready?"Configured":"Setup required"}</span></div>{!statusLoading&&providerStatus?.ready?<><p className="mt-2">Provider: <strong>{providerStatus.provider}</strong>{providerStatus.fallbackConfigured?" · Resend fallback configured":""}</p><p>From address: <strong>{providerStatus.fromAddress}</strong></p><p className="mt-1 text-muted-foreground">Server-side credentials: BREVO_API_KEY {providerStatus.brevoConfigured?"configured":"missing"} · RESEND_API_KEY {providerStatus.resendConfigured?"configured":"missing"}</p></>:<p className="mt-2 text-amber-800">{statusLoading?"Checking server-side provider configuration…":providerStatus?.error||"Configure a provider API key and MAIL_FROM in Supabase Edge Function secrets."}</p>}<p className="mt-2 text-muted-foreground">Credentials stay on the server. Send a test to check whether the provider accepts email.</p></div>
 
       <label className="block text-[12px] font-semibold text-muted-foreground">Reminder schedule
-        <select value={cfg.reminderSchedule} onChange={(e) => update("reminderSchedule", e.target.value)} className={inputCls}>
+        <select value={schedule} disabled={!schedule || saving || !canEdit} onChange={(e) => saveSchedule(e.target.value)} className={inputCls}>
+          {!schedule && <option value="">{notice ? "Unavailable" : "Loading…"}</option>}
+          <option value="all">All five reminders</option>
           <option value="due_date">On due date</option>
           <option value="3_days_overdue">3 days overdue</option>
           <option value="7_days_overdue">7 days overdue</option>
           <option value="both">On due date + 3 days overdue</option>
         </select>
       </label>
+      <p className="text-xs text-muted-foreground">Applies when you enable reminders or change an invoice due date. Existing schedules stay unchanged. All five reminders cover two days before, the due date and 3, 7 and 15 days after.</p>
+      <div role="status" className="text-xs">{saving ? "Saving…" : notice}
+        {notice.startsWith("Could not") && <button type="button" className="ml-2 underline" onClick={() => setReload(n => n + 1)}>Reload</button>}
+      </div>
 
       <div className="rounded-lg border border-dashed p-3">
         <p className="text-[12px] font-bold text-foreground">Send a test reminder</p>
@@ -120,7 +157,7 @@ function EmailSettingsCard() {
         {msg && <p className={`mt-2 flex items-center gap-1.5 text-[11px] font-medium ${msg.kind === "ok" ? "text-emerald-600" : "text-destructive"}`}>{msg.kind === "ok" ? <Check className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />}{msg.text}</p>}
       </div>
 
-      <p className="flex items-center gap-1.5 text-[11px] text-emerald-600"><Check className="h-3.5 w-3.5" />Saved automatically</p>
+
     </div>
   );
 }
