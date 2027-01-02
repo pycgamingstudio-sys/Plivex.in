@@ -8,7 +8,7 @@ import { visibleModules, enabledForWorkspace } from "./moduleRegistry"
 export function useModuleDirectory(features, controlsAuthorized = false) {
   const { user } = useAuth()
   const access = useRole()
-  const { v2, canAccess, openPaywall, planLoading, plan } = usePaywall()
+  const { v2, canAccess, openPaywall, planLoading, plan, verified, refreshAccessStatus } = usePaywall()
   const hasGstrAccess = APP_EDITION === "global" || ["basic", "pro"].includes(String(plan || "").toLowerCase())
   const items = visibleModules({ ...access, controlsAuthorized, country: user?.country_code })
     .map(item => v2 && Object.hasOwn(minimum,item.id) ? {
@@ -20,7 +20,9 @@ export function useModuleDirectory(features, controlsAuthorized = false) {
       enabled: enabledForWorkspace(item, features || [], user?.workspace_type),
       locked: item.id === "taxSummary" ? !hasGstrAccess
         : Boolean(item.plan && !canAccess(item.plan)),
-      lockLabel: item.id === "taxSummary" ? "Available in Basic or Pro" : "Available in Pro",
+      lockLabel: item.id === "taxSummary" ? "Available in Plus or higher" : "Available in Pro",
     }))
-  return { items, ready: Array.isArray(features) && !planLoading, openPaywall }
+  return { items, ready: Array.isArray(features) && !planLoading, openPaywall,
+    verificationFailed: APP_EDITION !== "global" && verified === false && !planLoading,
+    refreshAccessStatus }
 }

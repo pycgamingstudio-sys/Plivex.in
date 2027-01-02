@@ -18,7 +18,7 @@ export default function WorkspaceApps() {
   const navigate = useNavigate()
   const [owner, setOwner] = useState(null)
   const { features, ready: loaded, error } = useWorkspaceFeatures(user?.workspace_id)
-  const { items, ready, openPaywall } = useModuleDirectory(loaded ? features : null,
+  const { items, ready, openPaywall, verificationFailed, refreshAccessStatus } = useModuleDirectory(loaded ? features : null,
     Boolean(user?.id && owner === user.id))
   useEffect(() => {
     let live = true
@@ -34,6 +34,11 @@ export default function WorkspaceApps() {
   if (!ready) return <div aria-busy="true" aria-label="Loading apps">
     <Skeleton className="mb-3 h-12" /><Skeleton className="h-40" />
   </div>
+
+  if (verificationFailed) return <ErrorState
+    message="We couldn’t verify your workspace plan. Retry to load your apps."
+    onRetry={() => void refreshAccessStatus()}
+  />
 
   const matches = findModules(term, items)
   return <div className="min-w-0 space-y-7">

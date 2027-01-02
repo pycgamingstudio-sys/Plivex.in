@@ -59,6 +59,7 @@ async function mockWorkspace(page, { invoices = [], quotations = [], workspaceSe
   return {
     setPlan(value, expiry = expiresAt) { plan = value; expiresAt = expiry; },
     failVerification() { verificationAvailable = false; },
+    restoreVerification() { verificationAvailable = true; },
   };
 }
 
@@ -494,4 +495,18 @@ test("Mobile plan tabs keep usage and comparison readable without native progres
   await expect(section("Monthly")).toBeVisible();
   await section("Close pricing").click();
   await expect(dialog).toBeHidden();
+});
+
+test("Apps offers a retry instead of showing Free on failed plan verification", async ({ page }) => {
+  const backend = await mockWorkspace(page);
+  backend.setPlan("pro");
+  backend.failVerification();
+  await page.goto("/workspace/apps");
+  const main = page.getByRole("main");
+  await expect(main.getByText(/verify your workspace plan/i)).toBeVisible({ timeout: 20000 });
+  await expect(main.getByText("Free", { exact: true })).toHaveCount(0);
+  backend.restoreVerification();
+  await main.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(main.getByRole("heading", { name: "All Apps" })).toBeVisible();
+  await expect(main.getByText("Pro", { exact: true })).toBeVisible();
 });
